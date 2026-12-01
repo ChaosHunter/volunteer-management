@@ -41,7 +41,7 @@ export function EventForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!start || !end) { setError('请填写开始和结束时间'); return; }
-    if (new Date(end).getTime() <= new Date(start).getTime()) { setError('结束时间必须晚于开始时间'); return; }
+    if (new Date(end).getTime() <= new Date(start).getTime()) { setError('结束时间需晚于开始时间。'); return; }
     setError(null);
     onSubmit({
       title: title.trim(),
@@ -83,11 +83,11 @@ export function EventForm({
       </div>
       <div className="field">
         <label htmlFor="e-start">开始时间 *</label>
-        <input id="e-start" className="input" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
+        <input id="e-start" className="input" type="datetime-local" value={start} onChange={(e) => { setStart(e.target.value); setError(null); }} required aria-invalid={!!error} aria-describedby={error ? 'e-time-error' : undefined} />
       </div>
       <div className="field">
         <label htmlFor="e-end">结束时间 *</label>
-        <input id="e-end" className="input" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} required />
+        <input id="e-end" className="input" type="datetime-local" value={end} onChange={(e) => { setEnd(e.target.value); setError(null); }} required aria-invalid={!!error} aria-describedby={error ? 'e-time-error' : undefined} />
       </div>
       <div className="field">
         <label htmlFor="e-loc">地点</label>
@@ -117,7 +117,7 @@ export function EventForm({
         <label htmlFor="e-req">参与要求</label>
         <textarea id="e-req" className="input" value={requirements ?? ''} onChange={(e) => setRequirements(e.target.value)} />
       </div>
-      {error ? <p className="full" style={{ color: 'var(--negative)', fontSize: 13, margin: 0 }}>{error}</p> : null}
+      {error ? <p className="form-error full" id="e-time-error" role="alert">{error}</p> : null}
       <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button type="button" className="btn" onClick={onCancel}>取消</button>
         <button type="submit" className="btn primary" disabled={submitting}>{submitting ? '保存中…' : '保存'}</button>

@@ -20,12 +20,12 @@ export default async function PortalHome() {
 
   return (
     <>
-      <section style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '44px 36px', marginBottom: 24 }}>
+      <section className="portal-hero">
         <h1 className="portal-hero-title">和我们一起，让每一份善意都被记录</h1>
-        <p style={{ color: 'var(--muted)', maxWidth: 560, marginTop: 12, lineHeight: 1.7 }}>
+        <p>
           浏览并报名志愿活动，现场签到，每一小时都会计入你的志愿档案。无需经验，欢迎加入{orgName}。
         </p>
-        <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <div className="portal-hero-actions">
           <Link href="/portal/events" className="btn primary"><Icon name="calendar" /> 浏览活动</Link>
           {session ? <Link href="/portal/my" className="btn">我的空间</Link> : <Link href="/portal/register" className="btn">成为志愿者</Link>}
         </div>
@@ -76,14 +76,14 @@ function EventCard({ e }: { e: VEvent }) {
   const reg = e.occupied_count ?? e.approved_count ?? 0;
   const cap = e.capacity ?? 0;
   return (
-    <Link href={`/portal/events/${e.id}`} className="panel" style={{ padding: 18, display: 'block', color: 'inherit' }}>
+    <Link href={`/portal/events/${e.id}`} className="panel event-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <span className="pill" style={{ height: 20, fontSize: 11 }}>{e.category}</span>
-        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{cap ? `${reg}/${cap}` : `${reg} 人`}</span>
+        <span className="num" style={{ fontSize: 12, color: 'var(--muted)' }}>{cap ? `${reg} / ${cap}` : `${reg} 人`}</span>
       </div>
-      <h3 style={{ fontSize: 15, margin: '10px 0 6px' }}>{e.title}</h3>
-      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'}</div>
-      {e.summary ? <p style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0 0', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{e.summary}</p> : null}
+      <h3>{e.title}</h3>
+      <div className="event-meta num">{fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'}</div>
+      {e.summary ? <p className="event-summary">{e.summary}</p> : null}
     </Link>
   );
 }

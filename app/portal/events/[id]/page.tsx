@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { getOwnVolunteer } from '@/lib/volunteer';
@@ -48,14 +49,14 @@ export default async function PortalEventDetail({ params }: { params: Promise<{ 
 
   return (
     <article style={{ maxWidth: 760, margin: '0 auto' }}>
-      <a href="/portal/events" style={{ fontSize: 13, color: 'var(--muted)' }}>← 活动大厅</a>
+      <Link href="/portal/events" style={{ fontSize: 13, color: 'var(--muted)' }}>← 活动大厅</Link>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '12px 0 8px' }}>
         <span className="pill" style={{ height: 20, fontSize: 11 }}>{event.category}</span>
         <EventPill status={event.status} />
       </div>
       <h1 style={{ fontSize: 26, margin: 0, letterSpacing: '-0.01em' }}>{event.title}</h1>
 
-      <div className="grid-2" style={{ gap: 12, margin: '18px 0', fontSize: 14 }}>
+      <div className="grid-2 portal-info" style={{ gap: 12, margin: '18px 0', fontSize: 14 }}>
         <Info label="时间" value={`${fmtDate(event.start_at)} ${fmtTime(event.start_at)} – ${fmtTime(event.end_at)}`} />
         <Info label="地点" value={[event.location, event.city].filter(Boolean).join(' · ') || '待定'} />
         <Info label="名额" value={cap ? `${fmtNum(reg)} / ${fmtNum(cap)} 已报名（含待审核）` : `${fmtNum(reg)} 人报名 · 不限`} />
@@ -100,7 +101,7 @@ function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="panel" style={{ padding: 12 }}>
       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</div>
-      <div style={{ fontWeight: 500, marginTop: 3 }}>{value}</div>
+      <div style={{ fontWeight: 500, marginTop: 3 }} className="num">{value}</div>
     </div>
   );
 }

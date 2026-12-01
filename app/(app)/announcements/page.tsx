@@ -15,6 +15,7 @@ export default function AnnouncementsPage() {
   const canDelete = session?.role === 'admin';
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [level, setLevel] = useState<AnnouncementLevel>('info');
@@ -24,7 +25,9 @@ export default function AnnouncementsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try { const data = await api<{ announcements: Announcement[] }>('/api/announcements'); setItems(data.announcements); }
+    catch { setError('加载失败，请稍后重试。'); }
     finally { setLoading(false); }
   }, []);
 
@@ -56,7 +59,7 @@ export default function AnnouncementsPage() {
   return (
     <>
       <div className="title-row">
-        <div><h1>公告</h1><div className="sub">共 {items.length} 条 · 置顶 {items.filter((a) => a.pinned).length}</div></div>
+        <div><h1>公告</h1><div className="sub">{error ? '加载失败，请重试。' : loading ? '正在载入公告…' : `共 ${items.length} 条 · 置顶 ${items.filter((a) => a.pinned).length}`}</div></div>
       </div>
 
       <div className="split-2">
@@ -87,8 +90,13 @@ export default function AnnouncementsPage() {
           </form>
         </Panel>
 
-        <Panel title="公告列表" meta={loading ? '加载中…' : `${items.length}`}>
-          {items.length === 0 ? (
+        <Panel title="公告列表" meta={error ? '—' : loading ? '加载中…' : `${items.length}`}>
+          {error ? (
+            <div className="empty">
+              <span>{error}</span>
+              <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+            </div>
+          ) : items.length === 0 ? (
             <div className="empty">暂无公告。</div>
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
@@ -97,7 +105,7 @@ export default function AnnouncementsPage() {
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     {a.pinned ? <span className="pill warn" style={{ height: 20, fontSize: 11 }}>置顶</span> : null}
                     <AnnPill level={a.level} />
-                    <strong style={{ fontSize: 13 }}>{a.title}</strong>
+                    <strong style={{ fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.title}</strong>
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 4 }}>{fmtDateTime(a.created_at)} · {a.author ?? '—'}</div>
                 </div>
@@ -109,11 +117,22 @@ export default function AnnouncementsPage() {
 
       <section className="panel section">
         <div className="table-wrap">
-          <table>
+          <table className="t-announcements t-cards" aria-label="公告列表" aria-busy={loading}>
             <thead><tr><th>标题</th><th>类型</th><th>作者</th><th>时间</th><th>置顶</th><th aria-label="操作" /></tr></thead>
             <tbody>
               {items.length === 0 ? (
-                <tr><td colSpan={6}><div className="empty">暂无公告。</div></td></tr>
+                <tr><td colSpan={6}>
+                  {loading ? (
+                    <div className="empty">加载中…</div>
+                  ) : error ? (
+                    <div className="empty">
+                      <span>{error}</span>
+                      <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+                    </div>
+                  ) : (
+                    <div className="empty">暂无公告。</div>
+                  )}
+                </td></tr>
               ) : (
                 items.map((a) => (
                   <tr key={a.id}>
@@ -124,7 +143,7 @@ export default function AnnouncementsPage() {
                     <td><AnnPill level={a.level} /></td>
                     <td>{a.author ?? '—'}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{fmtDateTime(a.created_at)}</td>
-                    <td><button className={`btn ghost btn-sm${a.pinned ? '' : ''}`} onClick={() => togglePin(a)} aria-label={a.pinned ? '取消置顶' : '置顶'} style={{ color: a.pinned ? 'var(--accent)' : 'var(--muted)' }}><Icon name="bell" /></button></td>
+                    <td><button className="btn ghost btn-sm" onClick={() => togglePin(a)} aria-label={a.pinned ? '取消置顶' : '置顶'} aria-pressed={!!a.pinned} style={{ color: a.pinned ? 'var(--accent)' : 'var(--muted)' }}><Icon name="pin" /></button></td>
                     <td className="n">{canDelete ? <button className="btn ghost btn-sm" onClick={() => remove(a)} aria-label="删除"><Icon name="trash" /></button> : null}</td>
                   </tr>
                 ))

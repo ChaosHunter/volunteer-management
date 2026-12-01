@@ -21,9 +21,11 @@ export default function EventDetailPage() {
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [pick, setPick] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const [e, r, v] = await Promise.all([
         api<{ event: VEvent }>(`/api/events/${id}`),
@@ -33,6 +35,8 @@ export default function EventDetailPage() {
       setEvent(e.event);
       setRegs(r.registrations);
       setVolunteers(v.volunteers);
+    } catch {
+      setError('活动加载失败，请稍后重试。');
     } finally {
       setLoading(false);
     }
@@ -48,6 +52,14 @@ export default function EventDetailPage() {
   }
 
   if (loading) return <div className="empty" style={{ marginTop: 40 }}>加载中…</div>;
+  if (error) {
+    return (
+      <div className="panel state-panel">
+        <p>{error}</p>
+        <div className="actions"><button className="btn" onClick={load}>重试</button></div>
+      </div>
+    );
+  }
   if (!event) return <div className="empty" style={{ marginTop: 40 }}>未找到该活动。</div>;
 
   const approved = regs.filter((r) => r.status === 'approved').length;
@@ -61,7 +73,7 @@ export default function EventDetailPage() {
   return (
     <>
       <div className="title-row">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <h1>{event.title}</h1>
           <div className="sub">
             {event.category} · {fmtDate(event.start_at)} {fmtTime(event.start_at)}–{fmtTime(event.end_at)} · {event.location ?? event.city ?? '地点待定'}
@@ -97,7 +109,7 @@ export default function EventDetailPage() {
 
         <Panel title="添加报名" meta="为志愿者报名此活动">
           <div style={{ display: 'flex', gap: 8 }}>
-            <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }} disabled={full}>
+            <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="选择要报名的志愿者" style={{ flex: 1 }} disabled={full}>
               <option value="">选择志愿者…</option>
               {available.map((v) => <option key={v.id} value={v.id}>{v.name}{v.city ? ` · ${v.city}` : ''}</option>)}
             </select>
@@ -120,7 +132,7 @@ export default function EventDetailPage() {
           <div className="empty">暂无报名。可在上方为志愿者报名。</div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="t-event-regs t-cards" aria-label="报名名单">
               <thead>
                 <tr><th>志愿者</th><th>状态</th><th>签到</th><th>签退</th><th className="n">时长</th><th aria-label="操作" /></tr>
               </thead>
@@ -136,7 +148,7 @@ export default function EventDetailPage() {
                     <td><RegPill status={r.status} /></td>
                     <td style={{ fontSize: 12 }}>{r.checked_in_at ? fmtTime(r.checked_in_at) : <span style={{ color: 'var(--faint)' }}>—</span>}</td>
                     <td style={{ fontSize: 12 }}>{r.checked_out_at ? fmtTime(r.checked_out_at) : <span style={{ color: 'var(--faint)' }}>—</span>}</td>
-                    <td className="n num">{r.hours ? fmtHours(r.hours) : '—'}</td>
+                    <td className="n num" style={{ whiteSpace: 'nowrap' }}>{r.hours ? <>{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></> : '—'}</td>
                     <td className="n" style={{ whiteSpace: 'nowrap' }}>
                       {r.status === 'pending' ? (
                         <>

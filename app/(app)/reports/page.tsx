@@ -5,7 +5,9 @@ import { Kpi, KpiStrip } from '@/components/Kpi';
 import { Panel } from '@/components/Panel';
 import { LineChart, BarChart, RingChart } from '@/components/Charts';
 import { ExportButton } from '@/components/ExportButton';
-import { fmtHours, fmtNum } from '@/lib/format';
+import { VolunteerPill } from '@/components/Pill';
+import { fmtHours, fmtNum, fmtDate } from '@/lib/format';
+import type { VolunteerStatus } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,23 +63,25 @@ export default function ReportsPage() {
 
       <div className="split-2" style={{ marginTop: 'var(--gap)' }}>
         <Panel title="志愿时长趋势" meta="近 12 个月 · 小时">
-          <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} height={220} />
+          <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} height={220} label="志愿时长趋势" />
         </Panel>
         <Panel title="活动分类分布" meta={`${byCategory.length} 类`}>
-          <BarChart data={byCategory} height={220} />
+          <BarChart data={byCategory} height={220} label="活动分类分布" />
         </Panel>
       </div>
 
       <div className="split-2" style={{ marginTop: 'var(--gap)' }}>
         <Panel title="志愿者状态" meta="全部">
-          <RingChart data={statusDist} size={160} />
+          <RingChart data={statusDist} size={160} label="志愿者状态" />
         </Panel>
         <Panel title="时长排行" meta={`Top ${Math.min(10, topVolunteers.length)}`}>
           <div className="table-wrap">
-            <table>
+            <table className="t-rank" aria-label="时长排行">
               <thead><tr><th>排名</th><th>姓名</th><th>城市</th><th className="n">活动</th><th className="n">累计时长</th></tr></thead>
               <tbody>
-                {topVolunteers.slice(0, 10).map((v, i) => (
+                {topVolunteers.length === 0 ? (
+                  <tr><td colSpan={5}><div className="empty">暂无数据。</div></td></tr>
+                ) : topVolunteers.slice(0, 10).map((v, i) => (
                   <tr key={v.id}>
                     <td className="num" style={{ color: 'var(--muted)' }}>{i + 1}</td>
                     <td style={{ fontWeight: 500 }}>{v.name}</td>
@@ -94,12 +98,15 @@ export default function ReportsPage() {
 
       <Panel title="志愿者明细" meta={`${volunteerRows.length} 人`} className="section">
         <div className="table-wrap">
-          <table>
+          <table className="t-report-detail" aria-label="志愿者明细">
             <thead><tr><th>姓名</th><th>城市</th><th>组织</th><th>状态</th><th className="n">参与活动</th><th className="n">累计时长</th></tr></thead>
             <tbody>
-              {volunteerRows.map((r, i) => (
+              {volunteerRows.length === 0 ? (
+                <tr><td colSpan={6}><div className="empty">暂无数据。</div></td></tr>
+              ) : volunteerRows.map((r, i) => (
                 <tr key={i}>
-                  <td style={{ fontWeight: 500 }}>{r.name}</td><td>{r.city ?? '—'}</td><td>{r.org ?? '—'}</td><td>{STATUS_LABELS[r.status] ?? r.status}</td>
+                  <td style={{ fontWeight: 500 }}>{r.name}</td><td>{r.city ?? '—'}</td><td>{r.org ?? '—'}</td>
+                  <td><VolunteerPill status={r.status as VolunteerStatus} /></td>
                   <td className="n num">{r.events}</td><td className="n num">{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
                 </tr>
               ))}

@@ -11,7 +11,8 @@ import {
 } from '@/lib/stats';
 import { Kpi, KpiStrip } from '@/components/Kpi';
 import { Panel } from '@/components/Panel';
-import { LineChart, BarChart, RingChart, BarList } from '@/components/Charts';
+import { LineChart, BarChart, RingChart } from '@/components/Charts';
+import { BarList } from '@/components/BarList';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { fmtHours, fmtNum, fmtDateTime, timeAgo, fmtDate, fmtTime } from '@/lib/format';
@@ -100,7 +101,7 @@ export default function DashboardPage() {
             }
           >
             <div className="chart">
-              <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} />
+              <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} label="志愿时长趋势" />
             </div>
             <div className="count-note" style={{ marginTop: 8 }}>
               区间内合计 {fmtHours(trend.reduce((s, t) => s + t.hours, 0))} 时 · 峰值 {fmtHours(trendMax)} 时
@@ -109,10 +110,10 @@ export default function DashboardPage() {
 
           <div className="split-2">
             <Panel title="活动分类" meta={`${byCategory.length} 类`}>
-              <BarChart data={byCategory} height={190} />
+              <BarChart data={byCategory} height={190} label="活动分类" />
             </Panel>
             <Panel title="志愿者状态" meta="全部">
-              <RingChart data={statusDist} size={150} />
+              <RingChart data={statusDist} size={150} label="志愿者状态" />
             </Panel>
           </div>
 
@@ -139,19 +140,19 @@ export default function DashboardPage() {
                   <Link key={e.id} href={`/events/${e.id}`} className="row" style={{ textDecoration: 'none', color: 'inherit' }}>
                     <span
                       aria-hidden="true"
-                      style={{ width: 4, height: 34, borderRadius: 2, background: e.cover_color || 'var(--accent)', flex: 'none' }}
+                      style={{ width: 4, height: 34, borderRadius: 2, background: 'var(--accent)', flex: 'none' }}
                     />
                     <span style={{ minWidth: 0, flex: 1 }}>
                       <span style={{ display: 'block', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {e.title}
                       </span>
-                      <span className="sub" style={{ color: 'var(--muted)', fontSize: 12 }}>
+                      <span className="sub num" style={{ color: 'var(--muted)', fontSize: 12 }}>
                         {fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'}
                       </span>
                     </span>
                     <span className="num" style={{ fontSize: 12, color: 'var(--muted)', flex: 'none' }}>
                       {e.occupied_count ?? e.approved_count ?? 0}
-                      {e.capacity ? `/${e.capacity}` : ''}
+                      {e.capacity ? ` / ${e.capacity}` : ''}
                     </span>
                   </Link>
                 ))}
@@ -171,7 +172,7 @@ export default function DashboardPage() {
                     </span>
                     <span style={{ minWidth: 0, flex: 1 }}>
                       <span style={{ display: 'block', fontSize: 13 }}>{a.message}</span>
-                      <span style={{ display: 'block', fontSize: 11, color: 'var(--faint)' }}>{timeAgo(a.created_at)}</span>
+                      <span className="num" style={{ display: 'block', fontSize: 11, color: 'var(--faint)' }}>{timeAgo(a.created_at)}</span>
                     </span>
                   </div>
                 ))}

@@ -41,7 +41,7 @@ export function SignupButton({
           <span className="count-note">报名未通过，如需重新报名请联系组织者。</span>
         ) : null}
         {registrationId && canCancel && (existingStatus === 'pending' || existingStatus === 'approved') ? (
-          <button className="btn btn-sm" disabled={busy} onClick={async () => {
+          <button className="btn btn-sm" type="button" disabled={busy} onClick={async () => {
             if (!confirm('确定取消这次报名？取消后如需参加需重新报名。')) return;
             setBusy(true); setMsg(null);
             try {
@@ -53,7 +53,7 @@ export function SignupButton({
             finally { setBusy(false); }
           }}>取消报名</button>
         ) : null}
-        {msg ? <span style={{ color: 'var(--negative)', fontSize: 12 }}>{msg}</span> : null}
+        {msg ? <span className="form-error" role="alert">{msg}</span> : null}
       </div>
     );
   }
@@ -70,7 +70,7 @@ export function SignupButton({
     return <div className="count-note">当前未开放自助报名，请联系组织者报名。</div>;
   }
 
-  if (full) return <button className="btn" disabled>名额已满</button>;
+  if (full) return <button className="btn" type="button" disabled>名额已满</button>;
 
   if (!authed) {
     return (
@@ -83,7 +83,7 @@ export function SignupButton({
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-      <button className="btn primary" disabled={busy} onClick={async () => {
+      <button className="btn primary" type="button" disabled={busy} onClick={async () => {
         setBusy(true); setMsg(null);
         try {
           const res = await fetch('/api/portal/signup-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_id: eventId }) });
@@ -93,7 +93,7 @@ export function SignupButton({
         } catch (e) { setMsg(e instanceof Error ? e.message : '报名失败'); }
         finally { setBusy(false); }
       }}>{busy ? '报名中…' : '我要报名'}</button>
-      {msg ? <span style={{ color: 'var(--negative)', fontSize: 12 }}>{msg}</span> : null}
+      {msg ? <span className="form-error" role="alert">{msg}</span> : null}
     </div>
   );
 }

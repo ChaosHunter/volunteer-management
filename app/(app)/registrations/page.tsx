@@ -21,15 +21,19 @@ export default function RegistrationsPage() {
   const [regs, setRegs] = useState<Registration[]>([]);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (status) params.set('status', status);
       const data = await api<{ registrations: Registration[] }>(`/api/registrations?${params}`);
       setRegs(data.registrations);
+    } catch {
+      setError('加载失败，请稍后重试。');
     } finally { setLoading(false); }
   }, [status]);
 
@@ -49,7 +53,9 @@ export default function RegistrationsPage() {
       <div className="title-row">
         <div>
           <h1>报名管理</h1>
-          <div className="sub">共 {fmtNum(regs.length)} 条报名 · 当前筛选待审核 {fmtNum(pending)}</div>
+          <div className="sub">
+            {error ? '加载失败，请重试。' : loading ? '正在载入报名…' : status ? `当前 ${fmtNum(regs.length)} 条报名` : `共 ${fmtNum(regs.length)} 条报名 · 待审核 ${fmtNum(pending)}`}
+          </div>
         </div>
       </div>
 
@@ -60,25 +66,36 @@ export default function RegistrationsPage() {
           ))}
         </div>
         <div className="spacer" />
-        <span className="count-note">{loading ? '加载中…' : `${regs.length} 条`}</span>
+        <span className="count-note">{error ? '—' : loading ? '加载中…' : `${regs.length} 条`}</span>
       </div>
 
       <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
-          <table>
+          <table className="t-registrations t-cards" aria-label="报名列表" aria-busy={loading}>
             <thead>
               <tr><th>志愿者</th><th>活动</th><th>报名时间</th><th>状态</th><th>签到 / 签退</th><th className="n">时长</th><th aria-label="操作" /></tr>
             </thead>
             <tbody>
               {regs.length === 0 ? (
-                <tr><td colSpan={7}><div className="empty">{loading ? '加载中…' : '暂无报名记录。'}</div></td></tr>
+                <tr><td colSpan={7}>
+                  {loading ? (
+                    <div className="empty">加载中…</div>
+                  ) : error ? (
+                    <div className="empty">
+                      <span>{error}</span>
+                      <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+                    </div>
+                  ) : (
+                    <div className="empty">暂无报名记录。</div>
+                  )}
+                </td></tr>
               ) : (
                 regs.map((r) => (
                   <tr key={r.id}>
                     <td>
                       <Link href={`/volunteers/${r.volunteer_id}`} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
                         <Avatar name={r.volunteer_name ?? '?'} size="sm" />
-                        <span><span style={{ display: 'block', fontWeight: 500 }}>{r.volunteer_name}</span><span className="sub" style={{ fontSize: 12, color: 'var(--muted)' }}>{r.volunteer_phone ?? r.volunteer_city ?? '—'}</span></span>
+                        <span><span style={{ display: 'block', fontWeight: 500 }}>{r.volunteer_name}</span><span className="sub" style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{r.volunteer_phone ?? r.volunteer_city ?? '—'}</span></span>
                       </Link>
                     </td>
                     <td>
@@ -90,7 +107,7 @@ export default function RegistrationsPage() {
                     <td style={{ fontSize: 12 }}>
                       {r.checked_in_at ? `${fmtTime(r.checked_in_at)} → ${r.checked_out_at ? fmtTime(r.checked_out_at) : '…'}` : <span style={{ color: 'var(--faint)' }}>未签到</span>}
                     </td>
-                    <td className="n num">{r.hours ? fmtHours(r.hours) : '—'}</td>
+                    <td className="n num">{r.hours ? <>{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></> : '—'}</td>
                     <td className="n" style={{ whiteSpace: 'nowrap' }}>
                       {r.status === 'pending' ? (
                         <>

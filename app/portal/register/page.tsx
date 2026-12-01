@@ -55,14 +55,35 @@ function RegisterInner() {
       <h1 style={{ fontSize: 24, margin: '0 0 4px' }}>成为志愿者</h1>
       <p style={{ color: 'var(--muted)', marginTop: 4, marginBottom: 20 }}>填写基本信息即可加入；注册后即可报名活动，报名结果由组织者审核。{event ? '注册后将自动尝试为你报名当前活动。' : ''}</p>
       <form onSubmit={submit} className="form-stack panel" style={{ padding: 24 }}>
-        <div className="field full"><label>姓名 *</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-        <div className="field"><label>邮箱 *</label><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-        <div className="field"><label>密码（至少 6 位）*</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} /></div>
-        <div className="field"><label>电话</label><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></div>
-        <div className="field"><label>城市</label><input className="input" value={city} onChange={(e) => setCity(e.target.value)} /></div>
-        <div className="field full"><label>所属组织（可选）</label><input className="input" value={org} onChange={(e) => setOrg(e.target.value)} /></div>
-        <div className="field full"><label>技能（逗号分隔，可选）</label><input className="input" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="如 急救，教学，摄影" /></div>
-        {error ? <p className="full" style={{ color: 'var(--negative)', fontSize: 13, margin: 0 }}>{error}</p> : null}
+        <div className="field full">
+          <label htmlFor="reg-name">姓名 *</label>
+          <input id="reg-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
+        </div>
+        <div className="field">
+          <label htmlFor="reg-email">邮箱 *</label>
+          <input id="reg-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required aria-invalid={!!error} aria-describedby={error ? 'register-error' : undefined} />
+        </div>
+        <div className="field">
+          <label htmlFor="reg-password">密码（至少 6 位）*</label>
+          <input id="reg-password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={6} aria-invalid={!!error} aria-describedby={error ? 'register-error' : undefined} />
+        </div>
+        <div className="field">
+          <label htmlFor="reg-phone">电话</label>
+          <input id="reg-phone" className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" />
+        </div>
+        <div className="field">
+          <label htmlFor="reg-city">城市</label>
+          <input id="reg-city" className="input" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" />
+        </div>
+        <div className="field full">
+          <label htmlFor="reg-org">所属组织（可选）</label>
+          <input id="reg-org" className="input" value={org} onChange={(e) => setOrg(e.target.value)} autoComplete="organization" />
+        </div>
+        <div className="field full">
+          <label htmlFor="reg-skills">技能（逗号分隔，可选）</label>
+          <input id="reg-skills" className="input" value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="如 急救，教学，摄影" />
+        </div>
+        {error ? <p className="form-error full" id="register-error" role="alert">{error}</p> : null}
         <button className="full btn primary" type="submit" disabled={busy} style={{ height: 40 }}>{busy ? '提交中…' : '加入志愿者'}</button>
       </form>
       <p className="count-note" style={{ marginTop: 12, textAlign: 'center' }}>已有账号？<a href={event ? `/login?next=${encodeURIComponent(`/portal/events/${event}`)}` : '/login'} style={{ color: 'var(--accent)' }}>去登录</a></p>

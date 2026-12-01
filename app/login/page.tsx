@@ -35,7 +35,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', background: 'var(--ground)', padding: 20 }}>
+    <main style={{ minHeight: '100svh', display: 'grid', placeItems: 'center', background: 'var(--ground)', padding: 20 }}>
       <div className="panel" style={{ width: 'min(400px, 100%)', padding: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
           <span className="brand-mark" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--primary)', color: '#fff', display: 'grid', placeItems: 'center' }}>
@@ -52,13 +52,13 @@ export default function LoginPage() {
         <form onSubmit={onSubmit} style={{ display: 'grid', gap: 14 }}>
           <div className="field">
             <label htmlFor="email">邮箱</label>
-            <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
+            <input id="email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required aria-invalid={!!error} aria-describedby={error ? 'login-error' : undefined} />
           </div>
           <div className="field">
             <label htmlFor="password">密码</label>
-            <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required aria-invalid={!!error} aria-describedby={error ? 'login-error' : undefined} />
           </div>
-          {error ? <p style={{ color: 'var(--negative)', fontSize: 13, margin: 0 }}>{error}</p> : null}
+          {error ? <p className="form-error" id="login-error" role="alert">{error}</p> : null}
           <button className="btn primary" type="submit" disabled={loading} style={{ width: '100%' }}>
             {loading ? '登录中…' : '登录'}
           </button>
@@ -71,6 +71,6 @@ export default function LoginPage() {
           <div className="mono">volunteer@vms.local / volunteer123</div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

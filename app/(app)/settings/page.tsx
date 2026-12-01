@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { roleLabel } from '@/lib/roles';
@@ -24,12 +24,20 @@ export default function SettingsPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [s, setS] = useState<SettingsMap | null>(null);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const loadSettings = useCallback(() => {
+    setError(null);
+    api<{ settings: SettingsMap }>('/api/settings')
+      .then((d) => setS(d.settings))
+      .catch(() => setError('设置加载失败，请稍后重试。'));
+  }, []);
 
   useEffect(() => {
     api<{ session: Session | null }>('/api/auth/me').then((d) => setSession(d.session)).catch(() => {});
-    api<{ settings: SettingsMap }>('/api/settings').then((d) => setS(d.settings)).catch(() => {});
-  }, []);
+    loadSettings();
+  }, [loadSettings]);
 
   function notify(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2200); }
   function set<K extends keyof SettingsMap>(k: K, v: string) { setS((prev) => (prev ? { ...prev, [k]: v } : prev)); }
@@ -46,8 +54,16 @@ export default function SettingsPage() {
     <>
       <div className="title-row"><div><h1>设置</h1><div className="sub">组织信息、偏好与账户</div></div></div>
 
-      {s ? (
-        <div style={{ display: 'grid', gap: 'var(--gap)', maxWidth: 880 }}>
+      {error ? (
+        <div className="panel state-panel">
+          <p>{error}</p>
+          <div className="actions"><button className="btn" onClick={loadSettings}>重试</button></div>
+        </div>
+      ) : s ? (
+        <form
+          style={{ display: 'grid', gap: 'var(--gap)', maxWidth: 880 }}
+          onSubmit={(e) => { e.preventDefault(); save(); }}
+        >
           <Panel title="组织信息" meta="显示在后台、前台导航与报表中">
             <div className="form-grid">
               <div className="field"><label htmlFor="s-name">组织名称</label><input id="s-name" className="input" value={s.org_name} onChange={(e) => set('org_name', e.target.value)} /></div>
@@ -77,10 +93,6 @@ export default function SettingsPage() {
             ) : <div className="empty">未登录。</div>}
           </Panel>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button className="btn primary" onClick={save} disabled={saving}>{saving ? '保存中…' : '保存设置'}</button>
-          </div>
-
           <Panel title="关于本系统">
             <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7, margin: 0 }}>
               志愿者管理系统 · 单体全栈（Next.js + TypeScript + SQLite）。数据保存在本地数据库文件，无第三方遥测。
@@ -88,7 +100,11 @@ export default function SettingsPage() {
               示例数据仅用于演示；生产使用可设置 <span className="mono">VMS_SKIP_SEED=1</span> 启动空库，或替换 data/ 下的 SQLite 文件。
             </p>
           </Panel>
-        </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button className="btn primary" type="submit" disabled={saving}>{saving ? '保存中…' : '保存设置'}</button>
+          </div>
+        </form>
       ) : <div className="empty">加载中…</div>}
 
       <Toast message={toast} />

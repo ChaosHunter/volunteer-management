@@ -23,6 +23,7 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
 
   return (
     <div className="portal">
+      <a href="#portal-main" className="skip-link">跳到主要内容</a>
       <header className="portal-header">
         <div className="portal-header-inner">
           <Link href="/portal" className="portal-brand">
@@ -34,11 +35,14 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
           </Link>
 
           <nav className="portal-nav" aria-label="前台导航">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="nav-item" aria-current={pathname === n.href ? 'page' : undefined}>
-                {n.label}
-              </Link>
-            ))}
+            {NAV.map((n) => {
+              const active = n.href === '/portal' ? pathname === '/portal' : pathname === n.href || pathname.startsWith(n.href + '/');
+              return (
+                <Link key={n.href} href={n.href} className="nav-item" aria-current={active ? 'page' : undefined}>
+                  {n.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="portal-actions">
@@ -58,7 +62,7 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
         </div>
       </header>
 
-      <main className="portal-main">{children}</main>
+      <main className="portal-main" id="portal-main" tabIndex={-1}>{children}</main>
 
       <footer className="portal-footer">志愿者管理系统 · {orgName} · 让每一份善意都被记录</footer>
     </div>

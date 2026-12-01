@@ -37,9 +37,9 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
   return (
     <>
       <div className="title-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
           <Avatar name={volunteer.name} size="lg" />
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1>{volunteer.name}</h1>
             <div className="sub">
               {volunteer.title ?? '志愿者'} · {volunteer.org ?? '—'} · {volunteer.city ?? '—'} · 加入 {fmtDate(volunteer.joined_at)}
@@ -85,7 +85,7 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
                     <span className="sub" style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>{fmtDate(r.event_start_at)} · {r.event_location ?? '—'}</span>
                   </span>
                   <RegPill status={r.status} />
-                  {r.hours ? <span className="num" style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtHours(r.hours)} 时</span> : null}
+                  {r.hours ? <span className="num" style={{ fontSize: 12, color: 'var(--muted)', minWidth: 38, textAlign: 'right' }}>{fmtHours(r.hours)} 时</span> : <span style={{ minWidth: 38 }} />}
                 </div>
               ))}
             </div>
@@ -98,17 +98,17 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
           <div className="empty">暂无时长记录。</div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="t-volunteer-hours" aria-label="时长记录">
               <thead>
                 <tr><th>日期</th><th>项目</th><th>类型</th><th className="n">时长</th></tr>
               </thead>
               <tbody>
                 {hours.map((h) => (
                   <tr key={h.id}>
-                    <td>{fmtDate(h.date)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(h.date)}</td>
                     <td>{h.title}</td>
-                    <td>{h.type}</td>
-                    <td className="n num">{fmtHours(h.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{h.type}</td>
+                    <td className="n num" style={{ whiteSpace: 'nowrap' }}>{fmtHours(h.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
                   </tr>
                 ))}
               </tbody>

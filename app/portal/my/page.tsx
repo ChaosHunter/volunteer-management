@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { getOwnVolunteer } from '@/lib/volunteer';
@@ -34,7 +35,7 @@ export default async function PortalMy() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
         <Avatar name={session.name} size="lg" />
-        <div><h1 style={{ fontSize: 22, margin: 0 }}>我的空间</h1><div style={{ color: 'var(--muted)', fontSize: 13 }}>{session.name} · {session.email}</div></div>
+        <div style={{ minWidth: 0 }}><h1 style={{ fontSize: 22, margin: 0 }}>我的空间</h1><div style={{ color: 'var(--muted)', fontSize: 13, overflowWrap: 'anywhere' }}>{session.name} · {session.email}</div></div>
         {own ? <span style={{ marginLeft: 'auto' }}><VolunteerPill status={own.status as never} /></span> : null}
       </div>
 
@@ -51,22 +52,22 @@ export default async function PortalMy() {
 
       {!own ? (
         <div className="panel" style={{ marginTop: 16, padding: 16, fontSize: 13, color: 'var(--muted)' }}>
-          你还没有志愿者档案。<a href="/portal/events" style={{ color: 'var(--accent)' }}>去报名一个活动</a>即可自动建立。
+          你还没有志愿者档案。<Link href="/portal/events" style={{ color: 'var(--accent)' }}>去报名一个活动</Link>即可自动建立。
         </div>
       ) : null}
 
       <section className="panel section" style={{ marginTop: 16, padding: 0, overflow: 'hidden' }}>
         <header style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}><h2 style={{ fontSize: 15, margin: 0 }}>我的报名</h2></header>
         {registrations.length === 0 ? (
-          <div className="empty" style={{ margin: 16 }}>暂无报名。<a href="/portal/events" style={{ color: 'var(--accent)' }}>去活动大厅看看</a></div>
+          <div className="empty" style={{ margin: 16 }}>暂无报名。<Link href="/portal/events" style={{ color: 'var(--accent)' }}>去活动大厅看看</Link></div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="t-portal-regs t-cards" aria-label="我的报名">
               <thead><tr><th>活动</th><th>时间</th><th>地点</th><th>状态</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
               <tbody>
                 {registrations.map((r) => (
                   <tr key={r.id}>
-                    <td style={{ fontWeight: 500 }}><a href={`/portal/events/${r.event_id}`}>{r.event_title}</a></td>
+                    <td style={{ fontWeight: 500 }}><Link href={`/portal/events/${r.event_id}`}>{r.event_title}</Link></td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{r.event_start_at ? `${fmtDate(r.event_start_at)} ${fmtTime(r.event_start_at)}` : '—'}</td>
                     <td style={{ fontSize: 12 }}>{r.event_location ?? '—'}</td>
                     <td>
@@ -88,11 +89,11 @@ export default async function PortalMy() {
           <div className="empty" style={{ margin: 16 }}>暂无时长记录。</div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="t-portal-hours" aria-label="我的时长">
               <thead><tr><th>日期</th><th>项目</th><th>类型</th><th className="n">时长</th></tr></thead>
               <tbody>
                 {hours.map((h) => (
-                  <tr key={h.id}><td>{fmtDate(h.date)}</td><td>{h.title}</td><td>{h.type}</td><td className="n num">{fmtHours(h.hours)} 时</td></tr>
+                  <tr key={h.id}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(h.date)}</td><td>{h.title}</td><td style={{ whiteSpace: 'nowrap' }}>{h.type}</td><td className="n num" style={{ whiteSpace: 'nowrap' }}>{fmtHours(h.hours)} 时</td></tr>
                 ))}
               </tbody>
             </table>
