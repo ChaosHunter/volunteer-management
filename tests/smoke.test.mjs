@@ -148,9 +148,12 @@ test('志愿者管理系统 smoke', async (t) => {
       const own = (await volunteer.req('/api/volunteers')).json.volunteers;
       assert.equal(own.length, 1, 'volunteer list is scoped to own profile');
       res = await volunteer.req(`/api/volunteers/${own[0].id}`, { method: 'PATCH', body: { status: 'blacklisted' } });
-      assert.equal(res.status, 200);
+      assert.equal(res.status, 403, 'volunteers cannot change their own status');
+      res = await volunteer.req(`/api/volunteers/${own[0].id}`, { method: 'PATCH', body: { city: '上海' } });
+      assert.equal(res.status, 200, 'volunteers can edit their own profile');
       const after = (await volunteer.req('/api/volunteers')).json.volunteers[0];
-      assert.notEqual(after.status, 'blacklisted', 'volunteers cannot change their own status');
+      assert.equal(after.city, '上海');
+      assert.notEqual(after.status, 'blacklisted');
 
       res = await admin.req('/api/volunteers', { method: 'POST', body: { name: `Smoke志愿者B${RUN}` } });
       state.volunteerB = res.json.id;
@@ -202,6 +205,13 @@ test('志愿者管理系统 smoke', async (t) => {
       });
       assert.equal(res.status, 201);
       state.eventCap3 = res.json.id;
+
+      res = await admin.req('/api/events', {
+        method: 'POST',
+        body: { title: `Smoke容量活动${RUN}`, category: '环保', start_at: iso(5), end_at: iso(5, 12), capacity: 1, status: 'open' },
+      });
+      assert.equal(res.status, 201);
+      state.eventCap1b = res.json.id;
     });
 
     await t.test('报名：容量上限、重复报名、状态校验', async () => {
@@ -216,13 +226,13 @@ test('志愿者管理系统 smoke', async (t) => {
         method: 'POST',
         body: { event_id: state.eventCap1, volunteer_id: state.volunteerA },
       });
-      assert.equal(res.status, 400, 'duplicate registration should be 400');
+      assert.equal(res.status, 409, 'duplicate registration should be 409');
 
       res = await admin.req('/api/registrations', {
         method: 'POST',
         body: { event_id: state.eventCap1, volunteer_id: state.volunteerB },
       });
-      assert.equal(res.status, 400, 'capacity full should be 400');
+      assert.equal(res.status, 409, 'capacity full should be 409');
 
       res = await admin.req('/api/registrations', {
         method: 'POST',
@@ -230,18 +240,27 @@ test('志愿者管理系统 smoke', async (t) => {
       });
       assert.equal(res.status, 400, 'invalid registration status should be 400');
 
-      // 通过 PATCH 把被拒绝的报名改回通过时，仍需受容量限制
+      // 容量竞态：拒绝后空出的名额被他人占用，旧报名不能越权改回通过
       res = await admin.req('/api/registrations', {
         method: 'POST',
-        body: { event_id: state.eventCap1, volunteer_id: state.volunteerB, status: 'rejected' },
+        body: { event_id: state.eventCap1b, volunteer_id: state.volunteerB },
       });
       assert.equal(res.status, 201, res.text);
       const rejectedReg = res.json.id;
+      res = await admin.req(`/api/registrations/${rejectedReg}`, { method: 'PATCH', body: { status: 'rejected' } });
+      assert.equal(res.status, 200);
+
+      res = await admin.req('/api/registrations', {
+        method: 'POST',
+        body: { event_id: state.eventCap1b, volunteer_id: state.volunteerA },
+      });
+      assert.equal(res.status, 201, res.text);
+
       res = await admin.req(`/api/registrations/${rejectedReg}`, { method: 'PATCH', body: { status: 'approved' } });
-      assert.equal(res.status, 400, 'approving beyond capacity should be 400');
+      assert.equal(res.status, 409, 'approving beyond capacity should be 409');
 
       res = await admin.req(`/api/registrations/${rejectedReg}/checkin`, { method: 'POST' });
-      assert.equal(res.status, 400, 'rejected registration cannot check in');
+      assert.equal(res.status, 409, 'rejected registration cannot check in');
 
       res = await admin.req(`/api/registrations/${state.regA}`, { method: 'PATCH', body: { status: 'bogus' } });
       assert.equal(res.status, 400, 'invalid PATCH status should be 400');
@@ -271,14 +290,14 @@ test('志愿者管理系统 smoke', async (t) => {
       assert.match(res.text, /我的空间/);
 
       res = await portal.req('/api/portal/signup-event', { method: 'POST', body: { event_id: state.eventCap1 } });
-      assert.equal(res.status, 400, 'full event signup should be 400');
+      assert.equal(res.status, 409, 'full event signup should be 409');
       assert.match(res.json.error, /名额/);
 
       res = await portal.req('/api/portal/signup-event', { method: 'POST', body: { event_id: state.eventCap3 } });
       assert.equal(res.status, 201, res.text);
       state.portalReg = res.json.id;
       res = await portal.req('/api/portal/signup-event', { method: 'POST', body: { event_id: state.eventCap3 } });
-      assert.equal(res.status, 400, 'duplicate portal signup should be 400');
+      assert.equal(res.status, 409, 'duplicate portal signup should be 409');
 
       res = await portal.req('/api/portal/cancel-registration', { method: 'POST', body: { registration_id: state.regA } });
       assert.equal(res.status, 403, 'cannot cancel another volunteer registration');
@@ -382,6 +401,7 @@ test('志愿者管理系统 smoke', async (t) => {
   } finally {
     // 清理：事件级联清理报名；志愿者删除会级联清理时长
     if (state.eventCap1) await admin.req(`/api/events/${state.eventCap1}`, { method: 'DELETE' });
+    if (state.eventCap1b) await admin.req(`/api/events/${state.eventCap1b}`, { method: 'DELETE' });
     if (state.eventCap3) await admin.req(`/api/events/${state.eventCap3}`, { method: 'DELETE' });
     if (state.volunteerA) await admin.req(`/api/volunteers/${state.volunteerA}`, { method: 'DELETE' });
     if (state.volunteerB) await admin.req(`/api/volunteers/${state.volunteerB}`, { method: 'DELETE' });
