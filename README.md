@@ -3,6 +3,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org/)
 
+[English](./README.en.md) | 简体中文
+
 一个高质感、可离线运行的**全栈志愿者管理系统**。管理志愿者、活动、报名、现场签到/签退、志愿时长、公告与报表，并提供实时工作台。
 
 > 仓库内的示例数据均为虚构，仅用于演示。
