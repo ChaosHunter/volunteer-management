@@ -52,9 +52,11 @@ export default function EventDetailPage() {
 
   const approved = regs.filter((r) => r.status === 'approved').length;
   const pending = regs.filter((r) => r.status === 'pending').length;
+  const occupied = approved + pending;
   const checkedIn = regs.filter((r) => r.checked_in_at).length;
+  const full = event.capacity > 0 && occupied >= event.capacity;
   const registeredIds = new Set(regs.map((r) => r.volunteer_id));
-  const available = volunteers.filter((v) => !registeredIds.has(v.id) && v.status !== 'blacklisted');
+  const available = volunteers.filter((v) => !registeredIds.has(v.id) && v.status !== 'blacklisted' && v.status !== 'inactive');
 
   return (
     <>
@@ -72,16 +74,20 @@ export default function EventDetailPage() {
       </div>
 
       <KpiStrip>
-        <Kpi label="已报名" value={fmtNum(regs.length)} caption={`名额 ${event.capacity ? fmtNum(event.capacity) : '不限'}`} />
+        <Kpi label="已报名" value={fmtNum(occupied)} caption={`名额 ${event.capacity ? fmtNum(event.capacity) : '不限'} · 含待审核`} />
         <Kpi label="已通过" value={fmtNum(approved)} caption={pending ? `待审核 ${pending}` : '无待审核'} />
         <Kpi label="已签到" value={fmtNum(checkedIn)} caption={approved ? `出席率 ${Math.round((checkedIn / Math.max(approved, 1)) * 100)}%` : '—'} />
-        <Kpi label="占用名额" value={event.capacity ? `${fmtNum(approved)} / ${fmtNum(event.capacity)}` : fmtNum(approved)} caption={event.capacity ? `剩余 ${Math.max(0, event.capacity - approved)}` : '不限'} />
+        <Kpi
+          label="剩余名额"
+          value={event.capacity ? fmtNum(Math.max(0, event.capacity - occupied)) : <span style={{ fontSize: 16 }}>不限</span>}
+          caption={event.capacity ? `按已通过 + 待审核计算` : '不限制报名人数'}
+        />
       </KpiStrip>
 
       <div className="split-2" style={{ marginTop: 'var(--gap)' }}>
         <Panel title="活动说明">
           <p style={{ fontSize: 13, lineHeight: 1.7, margin: 0 }}>{event.description ?? event.summary ?? '暂无说明。'}</p>
-          {event.requirements ? (
+          {event.requirements && event.requirements !== '—' ? (
             <div style={{ marginTop: 14, padding: 12, background: 'var(--raised)', borderRadius: 8, fontSize: 12, color: 'var(--muted)' }}>
               <strong style={{ color: 'var(--text)' }}>参与要求：</strong>{event.requirements}
             </div>
@@ -91,19 +97,21 @@ export default function EventDetailPage() {
 
         <Panel title="添加报名" meta="为志愿者报名此活动">
           <div style={{ display: 'flex', gap: 8 }}>
-            <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }}>
+            <select className="input" value={pick} onChange={(e) => setPick(e.target.value)} style={{ flex: 1 }} disabled={full}>
               <option value="">选择志愿者…</option>
               {available.map((v) => <option key={v.id} value={v.id}>{v.name}{v.city ? ` · ${v.city}` : ''}</option>)}
             </select>
             <button
               className="btn primary"
-              disabled={!pick}
+              disabled={!pick || full}
               onClick={() => act(() => api('/api/registrations', { method: 'POST', body: JSON.stringify({ event_id: id, volunteer_id: pick }) }), '已添加报名').then(() => setPick(''))}
             >
               报名
             </button>
           </div>
-          <div className="count-note" style={{ marginTop: 10 }}>可添加 {available.length} 人</div>
+          <div className="count-note" style={{ marginTop: 10 }}>
+            {full ? '名额已满（含待审核报名），无法继续添加。' : `可添加 ${available.length} 人 · 名额按已通过 + 待审核计算`}
+          </div>
         </Panel>
       </div>
 

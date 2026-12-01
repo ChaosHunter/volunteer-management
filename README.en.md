@@ -24,7 +24,20 @@ npm run build && npm run start   # production mode
 
 On first launch the app creates `data/vms.sqlite`, applies the schema and loads **sample data** (24 volunteers, 12 events, registrations, service hours, announcements, etc.; every total is aggregated from detail rows). It works without network access (the UI font is loaded from Google Fonts when online and falls back to system fonts offline).
 
-### Demo accounts (passwords can be changed in Settings; for local demos only)
+### Empty database (real use)
+
+To start without sample data, run with `VMS_SKIP_SEED=1`; the app creates a login-capable admin account:
+
+```bash
+VMS_SKIP_SEED=1 \
+VMS_ADMIN_EMAIL="admin@your-org.org" \
+VMS_ADMIN_PASSWORD="replace-with-a-strong-password" \
+npm run start -- -p 3000 -H 127.0.0.1
+```
+
+Without those two variables it falls back to `admin@vms.local` / `admin123` for local evaluation only. An empty database has no volunteers or events; add them from the back office.
+
+### Demo accounts (local demos only; passwords are fixed)
 
 | Email | Password | Role |
 | --- | --- | --- |
@@ -43,9 +56,9 @@ See `.env.example` for environment variables (copy it to `.env.local`). Always s
 - **Events**: category, time, location, capacity, status, search and filters, create/edit, and a detail page.
 - **Registrations**: pending queue, approve/reject, **check-in / check-out**, automatic hour calculation (rounded to 0.5 h) and crediting, capacity limits, duplicate prevention, and signing up volunteers on their behalf.
 - **Hours records**: detail list, type, **manual entry**, and CSV export.
-- **Announcements**: publish, type, pin, edit and delete.
+- **Announcements**: publish, type, pin and delete.
 - **Reports**: KPIs, trends, categories, status, leaderboard, details, and **CSV export**.
-- **Settings**: organization info, preferences, account and security notes (persisted).
+- **Settings**: organization info (shown in the back office, portal navigation and reports), self sign-up toggle, account overview and security notes (persisted).
 - **Public volunteer portal `/portal`**: recruitment landing page + **event hall** (search/category, capacity, status) + **event details with one-click sign-up/cancel** + **volunteer self-registration** + **My Space** (my registrations, my hours, cancel a registration). Browsing is public; **signing up requires login**. Kept separate from the admin back office.
 - **Auth + RBAC**: scrypt password hashing + HMAC-signed httpOnly cookies; admin / organizer / volunteer; server-side route protection + API authorization.
 - **Real persistence**: SQLite with foreign-key cascades, WAL, transactional seeding, and an `activity` feed.
@@ -79,7 +92,7 @@ lib/
 
 `users` · `volunteers(skills/interests=JSON, user_id→users)` · `events` · `registrations(UNIQUE(event,volunteer))` · `hours_records` · `announcements` · `activity` · `settings(key/value)`.
 
-Total hours are **aggregated from `hours_records` in real time**; check-out writes records automatically, so hours are never typed in by hand or double-counted.
+Total hours are **aggregated from `hours_records` in real time**; activity hours are written automatically on check-out, while training and other non-activity hours can be entered manually in the back office.
 
 ---
 
@@ -111,9 +124,10 @@ In production, run it under systemd or pm2 and put Nginx or Caddy in front for H
 
 ## Honest limitations
 
-- **All sample data is fictional** and for demonstration only; replace it with real data (see `seedIfEmpty` in `lib/db.ts`).
-- **Authentication is demo-grade** (local scrypt + signed cookies). For production, integrate a proper identity provider, enable HTTPS, set `VMS_SECRET` and follow least privilege.
+- **All sample data is fictional** and for demonstration only; replace it with real data (see `seedIfEmpty` in `lib/db.ts`); for real use, start with an empty database via `VMS_SKIP_SEED=1`.
+- **Authentication is demo-grade** (local scrypt + signed cookies). For production, integrate a proper identity provider, enable HTTPS, set `VMS_SECRET`, follow least privilege and replace the default admin password.
 - Single-instance SQLite; for multiple machines or high concurrency, switch to Postgres (the aggregate SQL in `lib/db.ts` and the API can stay the same).
+- There is no self-service password change or reset screen; demo passwords are fixed. For production, integrate a proper identity provider or reset credentials with an operations script.
 - Hours are the difference between check-in and check-out, rounded to 0.5 h; re-checking out updates the record without double-counting.
 - No offline PWA, real-time push or internationalization (the UI is in Chinese).
 

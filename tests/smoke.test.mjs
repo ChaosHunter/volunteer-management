@@ -86,7 +86,7 @@ test('志愿者管理系统 smoke', async (t) => {
 
       res = await anon.req('/portal/my');
       assert.equal(res.status, 307);
-      assert.match(res.location ?? '', /\/login$/);
+      assert.match(res.location ?? '', /\/login(\?next=.*)?$/);
 
       res = await anon.req('/api/auth/me');
       assert.equal(res.status, 200);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { roleLabel } from '@/lib/roles';
 import type { Session } from '@/lib/types';
@@ -19,6 +20,7 @@ interface SettingsMap {
 }
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [s, setS] = useState<SettingsMap | null>(null);
   const [saving, setSaving] = useState(false);
@@ -35,7 +37,7 @@ export default function SettingsPage() {
   async function save() {
     if (!s) return;
     setSaving(true);
-    try { await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) }); notify('已保存设置'); }
+    try { await api('/api/settings', { method: 'PUT', body: JSON.stringify(s) }); notify('已保存设置'); router.refresh(); }
     catch (e) { notify(e instanceof Error ? e.message : '保存失败'); }
     finally { setSaving(false); }
   }
@@ -46,7 +48,7 @@ export default function SettingsPage() {
 
       {s ? (
         <div style={{ display: 'grid', gap: 'var(--gap)', maxWidth: 880 }}>
-          <Panel title="组织信息" meta="显示在系统与报表中">
+          <Panel title="组织信息" meta="显示在后台、前台导航与报表中">
             <div className="form-grid">
               <div className="field"><label htmlFor="s-name">组织名称</label><input id="s-name" className="input" value={s.org_name} onChange={(e) => set('org_name', e.target.value)} /></div>
               <div className="field"><label htmlFor="s-contact">联系电话</label><input id="s-contact" className="input" value={s.org_contact} onChange={(e) => set('org_contact', e.target.value)} /></div>
@@ -61,12 +63,8 @@ export default function SettingsPage() {
                 <span><span style={{ fontWeight: 500, fontSize: 14 }}>允许自助报名</span><span className="sub" style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>志愿者可自行报名活动，组织者审核后生效。</span></span>
                 <input id="s-self" className="switch" type="checkbox" checked={s.allow_self_register === 'true'} onChange={(e) => set('allow_self_register', e.target.checked ? 'true' : 'false')} />
               </label>
-              <div className="field" style={{ maxWidth: 240 }}>
-                <label htmlFor="s-round">时长取整（小时）</label>
-                <select id="s-round" className="input" value={s.hours_round} onChange={(e) => set('hours_round', e.target.value)}>
-                  <option value="0.5">0.5</option><option value="0.25">0.25</option><option value="1">1</option>
-                </select>
-              </div>
+              <div className="count-note">关闭后，志愿者前台仅可浏览活动，需由组织者代为报名；已提交的报名不受影响。</div>
+              <div className="count-note">签退时长按 0.5 小时取整，活动时长以签到 / 签退记录为准。</div>
             </div>
           </Panel>
 
@@ -87,7 +85,7 @@ export default function SettingsPage() {
             <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7, margin: 0 }}>
               志愿者管理系统 · 单体全栈（Next.js + TypeScript + SQLite）。数据保存在本地数据库文件，无第三方遥测。
               登录采用 scrypt 密码哈希 + 签名 Cookie；当前为演示级鉴权，生产部署前请接入正式身份提供商、启用 HTTPS 并配置 <span className="mono">VMS_SECRET</span>。
-              页面样例数据可在设置中替换为真实数据。
+              示例数据仅用于演示；生产使用可设置 <span className="mono">VMS_SKIP_SEED=1</span> 启动空库，或替换 data/ 下的 SQLite 文件。
             </p>
           </Panel>
         </div>

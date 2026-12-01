@@ -43,7 +43,7 @@ export default function DashboardPage() {
   const trendMax = Math.max(...trend.map((t) => t.hours), 0);
   const finding =
     stats.registrations_pending > 0
-      ? `${stats.registrations_pending} 条报名待审核，处理后名额才会锁定。`
+      ? `${stats.registrations_pending} 条报名待审核，待审核报名已占用名额，请及时处理。`
       : `本月累计 ${fmtHours(stats.hours_this_month)} 小时志愿服务，${stats.active_volunteers_this_month} 人参与。`;
 
   return (
@@ -150,7 +150,7 @@ export default function DashboardPage() {
                       </span>
                     </span>
                     <span className="num" style={{ fontSize: 12, color: 'var(--muted)', flex: 'none' }}>
-                      {e.approved_count ?? 0}
+                      {e.occupied_count ?? e.approved_count ?? 0}
                       {e.capacity ? `/${e.capacity}` : ''}
                     </span>
                   </Link>

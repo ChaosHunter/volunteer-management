@@ -46,6 +46,7 @@ export async function GET(req: Request) {
     .prepare(
       `SELECT e.*,
               COALESCE(r.registered_count, 0) AS registered_count,
+              COALESCE(r.occupied_count, 0) AS occupied_count,
               COALESCE(r.approved_count, 0) AS approved_count,
               COALESCE(r.checked_in_count, 0) AS checked_in_count,
               COALESCE(r.pending_count, 0) AS pending_count
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
        LEFT JOIN (
          SELECT event_id,
                 COUNT(*) AS registered_count,
+                SUM(CASE WHEN status IN ('approved','pending') THEN 1 ELSE 0 END) AS occupied_count,
                 SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_count,
                 SUM(CASE WHEN checked_in_at IS NOT NULL THEN 1 ELSE 0 END) AS checked_in_count,
                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_count

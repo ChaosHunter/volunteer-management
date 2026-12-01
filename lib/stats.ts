@@ -98,6 +98,7 @@ export function getUpcomingEvents(db: Database.Database, limit = 5): VEvent[] {
   return db
     .prepare(
       `SELECT e.*, (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status IN ('approved','pending')) AS occupied_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='approved') AS approved_count
        FROM events e WHERE e.start_at > datetime('now') AND e.status IN ('open','ongoing')
        ORDER BY e.start_at ASC LIMIT ?`,

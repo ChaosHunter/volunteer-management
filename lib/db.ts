@@ -23,8 +23,38 @@ export function getDb(): Database.Database {
   db.pragma('busy_timeout = 5000');
   migrate(db);
   if (process.env.VMS_SKIP_SEED !== '1') seedIfEmpty(db);
+  ensureAdmin(db);
   cached = db;
   return db;
+}
+
+/**
+ * A fresh database must always have a way in. When the demo seed is skipped,
+ * or when an existing install has no administrator, create one from env vars.
+ */
+function ensureAdmin(db: Database.Database): void {
+  const hasAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+  if (hasAdmin) return;
+
+  const email = (process.env.VMS_ADMIN_EMAIL || 'admin@vms.local').trim().toLowerCase();
+  const password = process.env.VMS_ADMIN_PASSWORD || 'admin123';
+  const name = (process.env.VMS_ADMIN_NAME || '管理员').trim() || '管理员';
+  const existing = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(email) as { id: string } | undefined;
+  if (existing) {
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(existing.id);
+    return;
+  }
+
+  db.prepare('INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)').run(
+    uid('u'),
+    name,
+    email,
+    hashPassword(password),
+    'admin',
+  );
+  if (!process.env.VMS_ADMIN_PASSWORD) {
+    console.warn(`[vms] 未设置 VMS_ADMIN_PASSWORD，已创建默认管理员 ${email} / admin123；生产环境请通过 VMS_ADMIN_PASSWORD 设置强密码。`);
+  }
 }
 
 export function logActivity(db: Database.Database, type: string, message: string, actor: string | null): void {
@@ -181,14 +211,14 @@ function seedIfEmpty(db: Database.Database): void {
 
     const orgPassword = hashPassword('volunteer123');
 
-  const insertUser = db.prepare('INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)');
+  const insertUser = db.prepare('INSERT OR IGNORE INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)');
   insertUser.run(uid('u'), '管理员', 'admin@vms.local', hashPassword('admin123'), 'admin');
   insertUser.run(uid('u'), '陈组织者', 'organizer@vms.local', hashPassword('organizer123'), 'organizer');
-  const volUserId = uid('u');
-  insertUser.run(volUserId, '林晓楠', 'volunteer@vms.local', orgPassword, 'volunteer');
+  insertUser.run(uid('u'), '林晓楠', 'volunteer@vms.local', orgPassword, 'volunteer');
+  const volUserId = (db.prepare('SELECT id FROM users WHERE lower(email) = ?').get('volunteer@vms.local') as { id: string }).id;
 
   const vols = [
-    ['林晓楠', '女', '13800138001', 'linxiaonan@starlight.cn', '北京', '星辰公益', '社区服务', ['社区服务', '活动策划', '摄影'], ['教育', '环保']],
+    ['林晓楠', '女', '13800138001', 'volunteer@vms.local', '北京', '星辰公益', '社区服务', ['社区服务', '活动策划', '摄影'], ['教育', '环保']],
     ['王浩', '男', '13900139002', 'wanghao@starlight.cn', '上海', '爱心之家', '活动执行', ['后勤', '舞台搭建', '急救'], ['敬老', '环保']],
     ['陈雨萱', '女', '13700137003', 'chenyuxuan@starlight.cn', '广州', '青蓝基金会', '教育项目', ['教学', '课程设计'], ['教育', '儿童']],
     ['赵子轩', '男', '13600136004', 'zhaozixuan@starlight.cn', '深圳', '星辰公益', '环保项目', ['环保', '数据统计'], ['环保', '动物']],
@@ -238,7 +268,7 @@ function seedIfEmpty(db: Database.Database): void {
     ['灾后重建物资分拣', '对捐赠物资进行分类、整理与打包。', '灾害救援', '临时仓库', '河南', 4, 'ongoing', 50, '全天候作业，自备水。', '爱心之家'],
     ['图书馆故事会', '为儿童举办故事会与阅读推广。', '文体', '市图书馆儿童区', '上海', 24, 'open', 20, '声音洪亮者优先。', '青蓝基金会'],
     ['老旧小区适老化改造志愿', '协助老人安装扶手、防滑地贴等改造辅助。', '社区服务', '幸福里小区', '北京', 28, 'open', 30, '有基础动手能力。', '暖心社'],
-    ['社区垃圾分类宣传周', '摆台讲解、分发宣传册，引导居民正确分类。', '环保', '小区大门口', '广州', 9, 'finished', 16, '—', '星辰公益'],
+    ['社区垃圾分类宣传周', '摆台讲解、分发宣传册，引导居民正确分类。', '环保', '小区大门口', '广州', -9, 'finished', 16, '—', '星辰公益'],
     ['儿童绘画工作坊', '引导孩子用绘画表达情绪。', '教育', '儿童活动室', '成都', -3, 'finished', 18, '—', '青蓝基金会'],
   ];
 

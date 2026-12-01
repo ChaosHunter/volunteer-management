@@ -23,7 +23,9 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || '登录失败');
-      router.push(data.session?.role === 'volunteer' ? '/portal' : '/dashboard');
+      const next = new URLSearchParams(window.location.search).get('next');
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : null;
+      router.push(safeNext ?? (data.session?.role === 'volunteer' ? '/portal' : '/dashboard'));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败');

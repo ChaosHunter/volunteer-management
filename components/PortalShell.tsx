@@ -11,7 +11,7 @@ const NAV = [
   { href: '/portal/my', label: '我的空间' },
 ];
 
-export function PortalShell({ session, children }: { session: Session | null; children: React.ReactNode }) {
+export function PortalShell({ session, orgName = '星辰公益', children }: { session: Session | null; orgName?: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -29,7 +29,7 @@ export function PortalShell({ session, children }: { session: Session | null; ch
             <span className="portal-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
             <span className="portal-brand-text">
               志愿者管理系统
-              <span className="portal-brand-sub">星辰公益 · 志愿者前台</span>
+              <span className="portal-brand-sub">{orgName} · 志愿者前台</span>
             </span>
           </Link>
 
@@ -60,7 +60,7 @@ export function PortalShell({ session, children }: { session: Session | null; ch
 
       <main className="portal-main">{children}</main>
 
-      <footer className="portal-footer">志愿者管理系统 · 星辰公益 · 让每一份善意都被记录</footer>
+      <footer className="portal-footer">志愿者管理系统 · {orgName} · 让每一份善意都被记录</footer>
     </div>
   );
 }

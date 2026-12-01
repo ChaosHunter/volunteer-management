@@ -7,13 +7,13 @@ import { RegPill, VolunteerPill } from '@/components/Pill';
 import { Kpi, KpiStrip } from '@/components/Kpi';
 import { Avatar } from '@/components/Avatar';
 import { CancelRegistration } from '@/components/CancelRegistration';
-import type { Registration, HoursRecord, RegStatus } from '@/lib/types';
+import type { Registration, HoursRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PortalMy() {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) redirect('/login?next=/portal/my');
   const db = getDb();
   const own = getOwnVolunteer(db, session.uid);
 
@@ -28,7 +28,7 @@ export default async function PortalMy() {
   const hours = own ? (db.prepare('SELECT * FROM hours_records WHERE volunteer_id = ? ORDER BY date DESC LIMIT 12').all(own.id) as HoursRecord[]) : [];
   const totalHours = own ? (db.prepare('SELECT COALESCE(SUM(hours),0) AS s FROM hours_records WHERE volunteer_id = ?').get(own.id) as { s: number }).s : 0;
 
-  const canCancel = (s: RegStatus) => s === 'pending' || s === 'approved';
+  const canCancel = (r: Registration) => (r.status === 'pending' || r.status === 'approved') && !r.checked_in_at;
 
   return (
     <>
@@ -37,6 +37,10 @@ export default async function PortalMy() {
         <div><h1 style={{ fontSize: 22, margin: 0 }}>我的空间</h1><div style={{ color: 'var(--muted)', fontSize: 13 }}>{session.name} · {session.email}</div></div>
         {own ? <span style={{ marginLeft: 'auto' }}><VolunteerPill status={own.status as never} /></span> : null}
       </div>
+
+      {own?.status === 'pending' ? (
+        <div className="count-note" style={{ marginBottom: 12 }}>档案待审核，不影响报名；组织者会尽快确认。</div>
+      ) : null}
 
       <KpiStrip>
         <Kpi label="累计志愿时长" value={fmtHours(totalHours)} unit="时" />
@@ -65,9 +69,11 @@ export default async function PortalMy() {
                     <td style={{ fontWeight: 500 }}><a href={`/portal/events/${r.event_id}`}>{r.event_title}</a></td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{r.event_start_at ? `${fmtDate(r.event_start_at)} ${fmtTime(r.event_start_at)}` : '—'}</td>
                     <td style={{ fontSize: 12 }}>{r.event_location ?? '—'}</td>
-                    <td><RegPill status={r.status} /></td>
+                    <td>
+                      {r.checked_out_at ? <span className="pill pos">已完成</span> : r.checked_in_at ? <span className="pill pos">已签到</span> : <RegPill status={r.status} />}
+                    </td>
                     <td className="n num">{r.hours ? `${fmtHours(r.hours)} 时` : '—'}</td>
-                    <td className="n">{canCancel(r.status) ? <CancelRegistration registrationId={r.id} /> : null}</td>
+                    <td className="n">{canCancel(r) ? <CancelRegistration registrationId={r.id} /> : null}</td>
                   </tr>
                 ))}
               </tbody>
