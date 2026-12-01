@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from './password';
 
@@ -15,10 +15,12 @@ export function uid(prefix = ''): string {
 
 export function getDb(): Database.Database {
   if (cached) return cached;
-  mkdirSync(DATA_DIR, { recursive: true });
+  mkdirSync(dirname(DB_PATH), { recursive: true });
   const db = new Database(DB_PATH);
   db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
   db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
   migrate(db);
   if (process.env.VMS_SKIP_SEED !== '1') seedIfEmpty(db);
   cached = db;
@@ -131,13 +133,24 @@ function migrate(db: Database.Database): void {
 
     CREATE INDEX IF NOT EXISTS idx_reg_event ON registrations(event_id);
     CREATE INDEX IF NOT EXISTS idx_reg_vol ON registrations(volunteer_id);
+    CREATE INDEX IF NOT EXISTS idx_reg_event_status ON registrations(event_id, status);
+    CREATE INDEX IF NOT EXISTS idx_reg_vol_status ON registrations(volunteer_id, status);
     CREATE INDEX IF NOT EXISTS idx_hours_vol ON hours_records(volunteer_id);
     CREATE INDEX IF NOT EXISTS idx_hours_date ON hours_records(date);
+    CREATE INDEX IF NOT EXISTS idx_hours_event ON hours_records(event_id);
+    CREATE INDEX IF NOT EXISTS idx_hours_vol_date ON hours_records(volunteer_id, date);
     CREATE INDEX IF NOT EXISTS idx_events_start ON events(start_at);
+    CREATE INDEX IF NOT EXISTS idx_events_status_start ON events(status, start_at);
+    CREATE INDEX IF NOT EXISTS idx_ann_pub_pin ON announcements(published, pinned, created_at);
+    CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);
   `);
   // idempotent migration: link volunteers to user accounts
   try { db.exec('ALTER TABLE volunteers ADD COLUMN user_id TEXT'); } catch { /* column exists */ }
   db.exec('CREATE INDEX IF NOT EXISTS idx_vol_user ON volunteers(user_id)');
+  // idempotent migration: tie auto-generated hours records to their registration so
+  // re-checkout never updates an unrelated manual record for the same event/day.
+  try { db.exec('ALTER TABLE hours_records ADD COLUMN registration_id TEXT'); } catch { /* column exists */ }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_hours_reg ON hours_records(registration_id)');
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -157,11 +170,16 @@ export function categoryColor(category: string): string {
 }
 
 function seedIfEmpty(db: Database.Database): void {
-  const count = db.prepare('SELECT COUNT(*) AS c FROM volunteers').get() as { c: number };
-  if (count.c > 0) return;
   db.transaction(() => {
+    const count = db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM volunteers) AS volunteers,
+                (SELECT COUNT(*) FROM users) AS users`,
+      )
+      .get() as { volunteers: number; users: number };
+    if (count.volunteers > 0 || count.users > 0) return;
 
-  const orgPassword = hashPassword('volunteer123');
+    const orgPassword = hashPassword('volunteer123');
 
   const insertUser = db.prepare('INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)');
   insertUser.run(uid('u'), '管理员', 'admin@vms.local', hashPassword('admin123'), 'admin');
@@ -288,5 +306,5 @@ function seedIfEmpty(db: Database.Database): void {
   announcements.forEach((a) => insertAnn.run(uid('n'), a[0], a[1], a[2], a[3], a[4]));
 
     logActivity(db, 'system', '系统已就绪，示例数据已载入', '系统');
-  })();
+  }).immediate();
 }

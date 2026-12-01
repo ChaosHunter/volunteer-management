@@ -14,7 +14,7 @@ export function getStats(db: Database.Database): Stats {
     volunteers_new_this_month: one("SELECT COUNT(*) AS c FROM volunteers WHERE joined_at >= date('now','start of month')"),
     events_total: one('SELECT COUNT(*) AS c FROM events'),
     events_open: one("SELECT COUNT(*) AS c FROM events WHERE status IN ('open','ongoing')"),
-    events_upcoming: one("SELECT COUNT(*) AS c FROM events WHERE start_at > datetime('now') AND status IN ('open','draft','ongoing')"),
+    events_upcoming: one("SELECT COUNT(*) AS c FROM events WHERE start_at > datetime('now') AND status IN ('open','ongoing')"),
     hours_total: sum('SELECT SUM(hours) AS s FROM hours_records'),
     hours_this_month: sum("SELECT SUM(hours) AS s FROM hours_records WHERE date >= date('now','start of month')"),
     registrations_total: one('SELECT COUNT(*) AS c FROM registrations'),
@@ -36,9 +36,11 @@ export function getHoursTrend(db: Database.Database, months = 12): TrendPoint[] 
   const rows = db
     .prepare(
       `SELECT strftime('%Y-%m', date) AS month, SUM(hours) AS hours
-       FROM hours_records GROUP BY month ORDER BY month`,
+       FROM hours_records
+       WHERE date >= date('now','start of month', ?)
+       GROUP BY month ORDER BY month`,
     )
-    .all() as { month: string; hours: number }[];
+    .all(`-${Math.max(0, months - 1)} months`) as { month: string; hours: number }[];
 
   const map = new Map(rows.map((r) => [r.month, r.hours]));
   const out: TrendPoint[] = [];
@@ -97,7 +99,7 @@ export function getUpcomingEvents(db: Database.Database, limit = 5): VEvent[] {
     .prepare(
       `SELECT e.*, (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='approved') AS approved_count
-       FROM events e WHERE e.start_at > datetime('now') AND e.status IN ('open','ongoing','draft')
+       FROM events e WHERE e.start_at > datetime('now') AND e.status IN ('open','ongoing')
        ORDER BY e.start_at ASC LIMIT ?`,
     )
     .all(limit) as VEvent[];
