@@ -49,10 +49,16 @@ export async function POST(req: Request) {
   const volunteer = db.prepare('SELECT name FROM volunteers WHERE id = ?').get(volunteerId) as { name: string } | undefined;
   if (!volunteer) return bad('未找到该志愿者', 404);
 
+  const eventId = body.event_id ? String(body.event_id) : null;
+  if (eventId) {
+    const ev = db.prepare('SELECT id FROM events WHERE id = ?').get(eventId);
+    if (!ev) return bad('未找到关联活动', 404);
+  }
+
   const id = uid('h');
   db.prepare(
     `INSERT INTO hours_records (id, volunteer_id, event_id, title, hours, date, type, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, volunteerId, body.event_id ?? null, title, hours, body.date || new Date().toISOString().slice(0, 10), body.type || '其他', body.note ?? null);
+  ).run(id, volunteerId, eventId, title, hours, body.date || new Date().toISOString().slice(0, 10), body.type || '其他', body.note ?? null);
   logActivity(db, 'hours', `为 ${volunteer.name} 登记 ${hours} 时（${title}）`, session.name);
   return ok({ id }, { status: 201 });
 }

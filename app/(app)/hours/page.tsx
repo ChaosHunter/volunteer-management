@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import type { HoursRecord, Volunteer } from '@/lib/types';
+import type { HoursRecord, Volunteer, VEvent } from '@/lib/types';
 import { fmtDate, fmtHours } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
@@ -13,12 +13,14 @@ import { Panel } from '@/components/Panel';
 export default function HoursPage() {
   const [records, setRecords] = useState<HoursRecord[]>([]);
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
+  const [events, setEvents] = useState<VEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
   // form
   const [volunteerId, setVolunteerId] = useState('');
   const [title, setTitle] = useState('');
+  const [eventId, setEventId] = useState('');
   const [hours, setHours] = useState('1');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [type, setType] = useState('其他');
@@ -27,12 +29,14 @@ export default function HoursPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [h, v] = await Promise.all([
+      const [h, v, e] = await Promise.all([
         api<{ records: HoursRecord[] }>('/api/hours'),
         api<{ volunteers: Volunteer[] }>('/api/volunteers'),
+        api<{ events: VEvent[] }>('/api/events'),
       ]);
       setRecords(h.records);
       setVolunteers(v.volunteers);
+      setEvents(e.events);
     } finally { setLoading(false); }
   }, []);
 
@@ -45,9 +49,9 @@ export default function HoursPage() {
     if (!volunteerId) { notify('请选择志愿者'); return; }
     setSubmitting(true);
     try {
-      await api('/api/hours', { method: 'POST', body: JSON.stringify({ volunteer_id: volunteerId, title, hours: Number(hours), date, type }) });
+      await api('/api/hours', { method: 'POST', body: JSON.stringify({ volunteer_id: volunteerId, title, hours: Number(hours), date, type, event_id: eventId || null }) });
       notify('已登记时长');
-      setTitle(''); setHours('1');
+      setTitle(''); setHours('1'); setEventId('');
       await load();
     } catch (err) { notify(err instanceof Error ? err.message : '登记失败'); }
     finally { setSubmitting(false); }
@@ -58,9 +62,24 @@ export default function HoursPage() {
     catch (e) { notify(e instanceof Error ? e.message : '删除失败'); }
   }
 
+  function pickEvent(id: string) {
+    setEventId(id);
+    if (id) {
+      const ev = events.find((x) => x.id === id);
+      if (ev) { setTitle(ev.title); setType('活动'); }
+    } else {
+      setType('其他');
+    }
+  }
+
+  function eventTitle(r: HoursRecord): string {
+    if (!r.event_id) return '—';
+    return events.find((x) => x.id === r.event_id)?.title ?? '（已删除的活动）';
+  }
+
   function exportCsv() {
-    const header = ['志愿者', '项目', '类型', '时长(小时)', '日期'];
-    const lines = records.map((r) => [r.volunteer_name ?? '', r.title, r.type, r.hours, r.date].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
+    const header = ['志愿者', '项目', '关联活动', '类型', '时长(小时)', '日期'];
+    const lines = records.map((r) => [r.volunteer_name ?? '', r.title, eventTitle(r), r.type, r.hours, r.date].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
     const csv = '﻿' + [header.join(','), ...lines].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -92,6 +111,14 @@ export default function HoursPage() {
                 <option value="">选择志愿者…</option>
                 {volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
+            </div>
+            <div className="field">
+              <label htmlFor="h-event">关联活动（可选）</label>
+              <select id="h-event" className="input" value={eventId} onChange={(e) => pickEvent(e.target.value)}>
+                <option value="">不关联活动（培训 / 其他）</option>
+                {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.title}</option>)}
+              </select>
+              <span className="hint">选了活动，会自动填入项目名称并标为“活动”；不选则可手填任意项目。</span>
             </div>
             <div className="field">
               <label htmlFor="h-title">项目名称 *</label>
@@ -140,10 +167,10 @@ export default function HoursPage() {
       <section className="panel section" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>志愿者</th><th>项目</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
+            <thead><tr><th>志愿者</th><th>项目</th><th>关联活动</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
             <tbody>
               {records.length === 0 ? (
-                <tr><td colSpan={6}><div className="empty">{loading ? '加载中…' : '暂无记录。'}</div></td></tr>
+                <tr><td colSpan={7}><div className="empty">{loading ? '加载中…' : '暂无记录。'}</div></td></tr>
               ) : (
                 records.map((r) => (
                   <tr key={r.id}>
@@ -153,6 +180,7 @@ export default function HoursPage() {
                       </Link>
                     </td>
                     <td>{r.title}</td>
+                    <td style={{ fontSize: 12, color: 'var(--muted)' }}>{eventTitle(r)}</td>
                     <td><span className="pill" style={{ height: 20, fontSize: 11 }}>{r.type}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td>
                     <td className="n num">{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>

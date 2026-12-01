@@ -59,6 +59,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const db = getDb();
   const existing = db.prepare('SELECT title FROM events WHERE id = ?').get(id) as { title: string } | undefined;
+  db.prepare('UPDATE hours_records SET event_id = NULL WHERE event_id = ?').run(id);
   db.prepare('DELETE FROM events WHERE id = ?').run(id);
   if (existing) logActivity(db, 'event', `删除活动 ${existing.title}`, session.name);
   return ok({ ok: true });
