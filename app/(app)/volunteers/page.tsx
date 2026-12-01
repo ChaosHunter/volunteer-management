@@ -10,6 +10,7 @@ import { VolunteerPill } from '@/components/Pill';
 import { Icon } from '@/components/Icon';
 import { VolunteerForm } from '@/components/VolunteerForm';
 import { Toast } from '@/components/Toast';
+import { useSession } from '@/components/SessionContext';
 
 const STATUSES = [
   { value: '', label: '全部状态' },
@@ -20,6 +21,8 @@ const STATUSES = [
 ];
 
 export default function VolunteersPage() {
+  const session = useSession();
+  const canDelete = session?.role === 'admin';
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [total, setTotal] = useState(0);
   const [q, setQ] = useState('');
@@ -165,9 +168,11 @@ export default function VolunteersPage() {
                       <button className="btn ghost btn-sm" onClick={() => setEditing(v)} aria-label={`编辑 ${v.name}`}>
                         <Icon name="edit" />
                       </button>
-                      <button className="btn ghost btn-sm" onClick={() => remove(v)} aria-label={`删除 ${v.name}`}>
-                        <Icon name="trash" />
-                      </button>
+                      {canDelete ? (
+                        <button className="btn ghost btn-sm" onClick={() => remove(v)} aria-label={`删除 ${v.name}`}>
+                          <Icon name="trash" />
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))

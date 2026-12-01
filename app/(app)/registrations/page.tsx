@@ -49,7 +49,7 @@ export default function RegistrationsPage() {
       <div className="title-row">
         <div>
           <h1>报名管理</h1>
-          <div className="sub">共 {fmtNum(regs.length)} 条报名 · 待审核 {fmtNum(pending)}</div>
+          <div className="sub">共 {fmtNum(regs.length)} 条报名 · 当前筛选待审核 {fmtNum(pending)}</div>
         </div>
       </div>
 

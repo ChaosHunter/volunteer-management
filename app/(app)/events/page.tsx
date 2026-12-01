@@ -64,7 +64,7 @@ export default function EventsPage() {
       <div className="title-row">
         <div>
           <h1>活动</h1>
-          <div className="sub">共 {fmtNum(events.length)} 场 · 报名中 {events.filter((e) => e.status === 'open').length}</div>
+          <div className="sub">共 {fmtNum(events.length)} 场 · 可报名 {events.filter((e) => e.status === 'open' || e.status === 'ongoing').length}</div>
         </div>
         <div className="actions">
           <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" /> 发起活动</button>
@@ -97,7 +97,7 @@ export default function EventsPage() {
                 <tr><td colSpan={8}><div className="empty">{loading ? '加载中…' : '没有符合条件的活动。'}</div></td></tr>
               ) : (
                 events.map((e) => {
-                  const reg = e.registered_count ?? 0;
+                  const occupied = e.occupied_count ?? e.approved_count ?? 0;
                   const cap = e.capacity ?? 0;
                   return (
                     <tr key={e.id}>
@@ -114,7 +114,7 @@ export default function EventsPage() {
                       <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.start_at)}<span className="sub" style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>{fmtTime(e.start_at)}–{fmtTime(e.end_at)}</span></td>
                       <td>{e.location ?? e.city ?? <span style={{ color: 'var(--faint)' }}>—</span>}</td>
                       <td><EventPill status={e.status} /></td>
-                      <td className="n num">{fmtNum(e.approved_count ?? reg)}{cap ? ` / ${fmtNum(cap)}` : <small style={{ color: 'var(--muted)' }}> 不限</small>}</td>
+                      <td className="n num" title="已报名人数含待审核">{fmtNum(occupied)}{cap ? ` / ${fmtNum(cap)}` : <small style={{ color: 'var(--muted)' }}> 不限</small>}</td>
                       <td className="n num">{fmtNum(e.checked_in_count ?? 0)}</td>
                       <td className="n" style={{ whiteSpace: 'nowrap' }}>
                         <button className="btn ghost btn-sm" onClick={() => setEditing(e)} aria-label={`编辑 ${e.title}`}><Icon name="edit" /></button>

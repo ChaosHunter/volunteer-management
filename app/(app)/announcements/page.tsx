@@ -8,8 +8,11 @@ import { AnnPill } from '@/components/Pill';
 import { Icon } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { Panel } from '@/components/Panel';
+import { useSession } from '@/components/SessionContext';
 
 export default function AnnouncementsPage() {
+  const session = useSession();
+  const canDelete = session?.role === 'admin';
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState('');
@@ -122,7 +125,7 @@ export default function AnnouncementsPage() {
                     <td>{a.author ?? '—'}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{fmtDateTime(a.created_at)}</td>
                     <td><button className={`btn ghost btn-sm${a.pinned ? '' : ''}`} onClick={() => togglePin(a)} aria-label={a.pinned ? '取消置顶' : '置顶'} style={{ color: a.pinned ? 'var(--accent)' : 'var(--muted)' }}><Icon name="bell" /></button></td>
-                    <td className="n"><button className="btn ghost btn-sm" onClick={() => remove(a)} aria-label="删除"><Icon name="trash" /></button></td>
+                    <td className="n">{canDelete ? <button className="btn ghost btn-sm" onClick={() => remove(a)} aria-label="删除"><Icon name="trash" /></button> : null}</td>
                   </tr>
                 ))
               )}

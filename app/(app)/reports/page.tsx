@@ -1,15 +1,26 @@
 import { getDb } from '@/lib/db';
 import { getStats, getHoursTrend, getEventsByCategory, getVolunteerStatusDist, getTopVolunteers } from '@/lib/stats';
+import { getOrgName } from '@/lib/settings';
 import { Kpi, KpiStrip } from '@/components/Kpi';
 import { Panel } from '@/components/Panel';
 import { LineChart, BarChart, RingChart } from '@/components/Charts';
 import { ExportButton } from '@/components/ExportButton';
-import { fmtHours, fmtNum, fmtDate } from '@/lib/format';
+import { fmtHours, fmtNum } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
+const STATUS_LABELS: Record<string, string> = {
+  active: '活跃',
+  pending: '待审核',
+  inactive: '停用',
+  blacklisted: '黑名单',
+};
+
 export default function ReportsPage() {
   const db = getDb();
+  const orgName = getOrgName(db);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const stats = getStats(db);
   const trend = getHoursTrend(db, 12);
   const byCategory = getEventsByCategory(db).map((d) => ({ label: d.name, value: d.value }));
@@ -34,10 +45,10 @@ export default function ReportsPage() {
   return (
     <>
       <div className="title-row">
-        <div><h1>报表</h1><div className="sub">志愿服务数据汇总 · 全部来自真实记录</div></div>
+        <div><h1>报表</h1><div className="sub">{orgName} · 志愿服务数据汇总 · 全部来自真实记录</div></div>
         <div className="actions">
-          <ExportButton filename={`志愿者报表-${new Date().toISOString().slice(0, 10)}.csv`} header={['姓名', '城市', '组织', '状态', '累计时长', '参与活动']} rows={volunteerRows.map((r) => [r.name, r.city ?? '', r.org ?? '', r.status, Math.round(r.hours * 10) / 10, r.events])} label="导出志愿者" />
-          <ExportButton filename={`时长明细-${new Date().toISOString().slice(0, 10)}.csv`} header={['志愿者', '项目', '类型', '时长', '日期']} rows={hoursRows.map((r) => [r.volunteer, r.title, r.type, r.hours, r.date])} label="导出时长明细" />
+          <ExportButton filename={`志愿者报表-${today}.csv`} header={['姓名', '城市', '组织', '状态', '累计时长', '参与活动']} rows={volunteerRows.map((r) => [r.name, r.city ?? '', r.org ?? '', STATUS_LABELS[r.status] ?? r.status, Math.round(r.hours * 10) / 10, r.events])} label="导出志愿者" />
+          <ExportButton filename={`时长明细-${today}.csv`} header={['志愿者', '项目', '类型', '时长', '日期']} rows={hoursRows.map((r) => [r.volunteer, r.title, r.type, r.hours, r.date])} label="导出时长明细" />
         </div>
       </div>
 
@@ -88,7 +99,7 @@ export default function ReportsPage() {
             <tbody>
               {volunteerRows.map((r, i) => (
                 <tr key={i}>
-                  <td style={{ fontWeight: 500 }}>{r.name}</td><td>{r.city ?? '—'}</td><td>{r.org ?? '—'}</td><td>{r.status}</td>
+                  <td style={{ fontWeight: 500 }}>{r.name}</td><td>{r.city ?? '—'}</td><td>{r.org ?? '—'}</td><td>{STATUS_LABELS[r.status] ?? r.status}</td>
                   <td className="n num">{r.events}</td><td className="n num">{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
                 </tr>
               ))}
@@ -97,7 +108,7 @@ export default function ReportsPage() {
         </div>
       </Panel>
 
-      <p className="count-note" style={{ marginTop: 16 }}>数据更新于 {fmtDate(new Date().toISOString())} · 所有数字均由明细记录实时累加。</p>
+      <p className="count-note" style={{ marginTop: 16 }}>数据更新于 {today} · 所有数字均由明细记录实时累加。</p>
     </>
   );
 }

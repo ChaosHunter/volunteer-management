@@ -7,6 +7,7 @@ import { Icon, type IconName } from './Icon';
 import type { Session } from '@/lib/types';
 import { roleLabel } from '@/lib/roles';
 import { Avatar } from './Avatar';
+import { SessionProvider } from './SessionContext';
 
 interface NavItem {
   href: string;
@@ -26,7 +27,7 @@ const NAV: NavItem[] = [
   { href: '/settings', label: '设置', icon: 'settings' },
 ];
 
-export function Shell({ session, children }: { session: Session; children: React.ReactNode }) {
+export function Shell({ session, orgName = '星辰公益', children }: { session: Session; orgName?: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -60,7 +61,7 @@ export function Shell({ session, children }: { session: Session; children: React
           </span>
           <span>
             <span className="brand-name">志愿者管理系统</span>
-            <span className="brand-sub" style={{ display: 'block' }}>星辰公益</span>
+            <span className="brand-sub" style={{ display: 'block' }}>{orgName}</span>
           </span>
         </Link>
 
@@ -107,7 +108,9 @@ export function Shell({ session, children }: { session: Session; children: React
           <span style={{ fontWeight: 600 }}>志愿者管理系统</span>
         </div>
         {open ? <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 15 }} /> : null}
-        <main className="vms-sheet">{children}</main>
+        <main className="vms-sheet">
+          <SessionProvider session={session}>{children}</SessionProvider>
+        </main>
       </div>
     </div>
   );

@@ -26,6 +26,7 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
   const skills = safeJson(volunteer.skills);
   const interests = safeJson(volunteer.interests);
   const hours = db.prepare('SELECT * FROM hours_records WHERE volunteer_id = ? ORDER BY date DESC LIMIT 12').all(id) as HoursRecord[];
+  const registrationCount = db.prepare('SELECT COUNT(*) AS c FROM registrations WHERE volunteer_id = ?').get(id) as { c: number };
   const registrations = db
     .prepare(
       `SELECT r.*, e.title AS event_title, e.start_at AS event_start_at, e.location AS event_location
@@ -54,7 +55,7 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
       <KpiStrip>
         <Kpi label="累计时长" value={fmtHours(volunteer.hours ?? 0)} unit="时" />
         <Kpi label="参与活动" value={fmtNum(volunteer.events_count ?? 0)} unit="场" />
-        <Kpi label="报名记录" value={fmtNum(registrations.length)} />
+        <Kpi label="报名记录" value={fmtNum(registrationCount.c)} />
         <Kpi label="状态" value={<span style={{ fontSize: 16 }}>{statusLabel(volunteer.status)}</span>} />
       </KpiStrip>
 

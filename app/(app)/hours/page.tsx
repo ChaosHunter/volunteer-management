@@ -10,6 +10,11 @@ import { Icon } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { Panel } from '@/components/Panel';
 
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function HoursPage() {
   const [records, setRecords] = useState<HoursRecord[]>([]);
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
@@ -22,7 +27,7 @@ export default function HoursPage() {
   const [title, setTitle] = useState('');
   const [eventId, setEventId] = useState('');
   const [hours, setHours] = useState('1');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localToday());
   const [type, setType] = useState('其他');
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,6 +52,7 @@ export default function HoursPage() {
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!volunteerId) { notify('请选择志愿者'); return; }
+    if (!Number.isFinite(Number(hours)) || Number(hours) <= 0) { notify('时长必须大于 0'); return; }
     setSubmitting(true);
     try {
       await api('/api/hours', { method: 'POST', body: JSON.stringify({ volunteer_id: volunteerId, title, hours: Number(hours), date, type, event_id: eventId || null }) });
@@ -58,6 +64,7 @@ export default function HoursPage() {
   }
 
   async function remove(id: string) {
+    if (!confirm('确定删除这条时长记录？删除后累计时长会同步减少。')) return;
     try { await api(`/api/hours/${id}`, { method: 'DELETE' }); notify('已删除'); await load(); }
     catch (e) { notify(e instanceof Error ? e.message : '删除失败'); }
   }
@@ -84,7 +91,7 @@ export default function HoursPage() {
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `志愿时长-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    a.href = url; a.download = `志愿时长-${localToday()}.csv`; a.click();
     URL.revokeObjectURL(url);
   }
 
