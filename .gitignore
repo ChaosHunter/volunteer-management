@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+
+# environment
+.env
+.env.local
+.env.*.local
+
+# local database (auto-created and seeded on first run)
+data/*.sqlite
+data/*.sqlite-shm
+data/*.sqlite-wal
+
+# local tooling / OS files
+.taste-skill/
+.DS_Store
+*.log

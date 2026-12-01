@@ -1,0 +1,35 @@
+{
+  "name": "volunteer-management",
+  "version": "0.1.0",
+  "private": true,
+  "description": "星辰公益 · 志愿者管理系统 — Next.js 15 + React 19 + SQLite 全栈示例",
+  "license": "MIT",
+  "author": "ChaosHunter",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChaosHunter/volunteer-management.git"
+  },
+  "homepage": "https://github.com/ChaosHunter/volunteer-management#readme",
+  "bugs": {
+    "url": "https://github.com/ChaosHunter/volunteer-management/issues"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "^15.1.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "better-sqlite3": "^11.5.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/node": "^20.17.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/better-sqlite3": "^7.6.11"
+  }
+}

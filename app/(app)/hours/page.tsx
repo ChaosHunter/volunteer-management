@@ -1,0 +1,171 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/lib/api';
+import type { HoursRecord, Volunteer } from '@/lib/types';
+import { fmtDate, fmtHours } from '@/lib/format';
+import { Avatar } from '@/components/Avatar';
+import { Icon } from '@/components/Icon';
+import { Toast } from '@/components/Toast';
+import { Panel } from '@/components/Panel';
+
+export default function HoursPage() {
+  const [records, setRecords] = useState<HoursRecord[]>([]);
+  const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // form
+  const [volunteerId, setVolunteerId] = useState('');
+  const [title, setTitle] = useState('');
+  const [hours, setHours] = useState('1');
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [type, setType] = useState('其他');
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [h, v] = await Promise.all([
+        api<{ records: HoursRecord[] }>('/api/hours'),
+        api<{ volunteers: Volunteer[] }>('/api/volunteers'),
+      ]);
+      setRecords(h.records);
+      setVolunteers(v.volunteers);
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  function notify(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2200); }
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!volunteerId) { notify('请选择志愿者'); return; }
+    setSubmitting(true);
+    try {
+      await api('/api/hours', { method: 'POST', body: JSON.stringify({ volunteer_id: volunteerId, title, hours: Number(hours), date, type }) });
+      notify('已登记时长');
+      setTitle(''); setHours('1');
+      await load();
+    } catch (err) { notify(err instanceof Error ? err.message : '登记失败'); }
+    finally { setSubmitting(false); }
+  }
+
+  async function remove(id: string) {
+    try { await api(`/api/hours/${id}`, { method: 'DELETE' }); notify('已删除'); await load(); }
+    catch (e) { notify(e instanceof Error ? e.message : '删除失败'); }
+  }
+
+  function exportCsv() {
+    const header = ['志愿者', '项目', '类型', '时长(小时)', '日期'];
+    const lines = records.map((r) => [r.volunteer_name ?? '', r.title, r.type, r.hours, r.date].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
+    const csv = '﻿' + [header.join(','), ...lines].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `志愿时长-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const total = records.reduce((s, r) => s + r.hours, 0);
+
+  return (
+    <>
+      <div className="title-row">
+        <div>
+          <h1>时长记录</h1>
+          <div className="sub">共 {records.length} 条 · 合计 {fmtHours(total)} 小时</div>
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={exportCsv} disabled={records.length === 0}><Icon name="download" /> 导出 CSV</button>
+        </div>
+      </div>
+
+      <div className="split-2">
+        <Panel title="登记时长" meta="为志愿者补登记">
+          <form onSubmit={add} className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="field">
+              <label htmlFor="h-vol">志愿者 *</label>
+              <select id="h-vol" className="input" value={volunteerId} onChange={(e) => setVolunteerId(e.target.value)} required>
+                <option value="">选择志愿者…</option>
+                {volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="h-title">项目名称 *</label>
+              <input id="h-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="如 社区宣讲、后勤保障" required />
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="h-hours">时长（小时）*</label>
+                <input id="h-hours" className="input" type="number" min={0.5} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} required />
+              </div>
+              <div className="field">
+                <label htmlFor="h-date">日期</label>
+                <input id="h-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="h-type">类型</label>
+              <select id="h-type" className="input" value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="活动">活动</option><option value="培训">培训</option><option value="其他">其他</option>
+              </select>
+            </div>
+            <button type="submit" className="btn primary" disabled={submitting}>{submitting ? '保存中…' : '登记'}</button>
+          </form>
+        </Panel>
+
+        <Panel title="记录" meta={`${records.length}`}>
+          {records.length === 0 ? (
+            <div className="empty">暂无时长记录。</div>
+          ) : (
+            <div className="rows" style={{ maxHeight: 360, overflowY: 'auto' }}>
+              {records.slice(0, 8).map((r) => (
+                <div key={r.id} className="row">
+                  <Avatar name={r.volunteer_name ?? '?'} size="sm" />
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <span style={{ display: 'block', fontWeight: 500, fontSize: 13 }}>{r.title}</span>
+                    <span className="sub" style={{ fontSize: 11, color: 'var(--muted)' }}>{r.volunteer_name} · {fmtDate(r.date)} · {r.type}</span>
+                  </span>
+                  <span className="num" style={{ fontSize: 13 }}>{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <section className="panel section" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>志愿者</th><th>项目</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
+            <tbody>
+              {records.length === 0 ? (
+                <tr><td colSpan={6}><div className="empty">{loading ? '加载中…' : '暂无记录。'}</div></td></tr>
+              ) : (
+                records.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <Link href={`/volunteers/${r.volunteer_id}`} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
+                        <Avatar name={r.volunteer_name ?? '?'} size="sm" /><span>{r.volunteer_name}</span>
+                      </Link>
+                    </td>
+                    <td>{r.title}</td>
+                    <td><span className="pill" style={{ height: 20, fontSize: 11 }}>{r.type}</span></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td>
+                    <td className="n num">{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
+                    <td className="n"><button className="btn ghost btn-sm" onClick={() => remove(r.id)} aria-label="删除"><Icon name="trash" /></button></td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Toast message={toast} />
+    </>
+  );
+}
