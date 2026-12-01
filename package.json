@@ -1,6 +1,6 @@
 {
   "name": "volunteer-management",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "星辰公益 · 志愿者管理系统 — Next.js 15 + React 19 + SQLite 全栈示例",
   "license": "MIT",
