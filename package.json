@@ -17,6 +17,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node --test tests/smoke.test.mjs",
     "lint": "next lint"
   },
   "dependencies": {
