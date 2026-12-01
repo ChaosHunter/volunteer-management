@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { getSession } from '@/lib/auth';
 import { getOwnVolunteer } from '@/lib/volunteer';
@@ -44,14 +45,14 @@ export default async function PortalEventDetail({ params }: { params: Promise<{ 
 
   return (
     <article style={{ maxWidth: 760, margin: '0 auto' }}>
-      <a href="/portal/events" style={{ fontSize: 13, color: 'var(--muted)' }}>← 活动大厅</a>
+      <Link href="/portal/events" style={{ fontSize: 13, color: 'var(--muted)' }}>← 活动大厅</Link>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '12px 0 8px' }}>
         <span className="pill" style={{ height: 20, fontSize: 11 }}>{event.category}</span>
         <EventPill status={event.status} />
       </div>
       <h1 style={{ fontSize: 26, margin: 0, letterSpacing: '-0.01em' }}>{event.title}</h1>
 
-      <div className="grid-2" style={{ gap: 12, margin: '18px 0', fontSize: 14 }}>
+      <div className="grid-2 portal-info" style={{ gap: 12, margin: '18px 0', fontSize: 14 }}>
         <Info label="时间" value={`${fmtDate(event.start_at)} ${fmtTime(event.start_at)} – ${fmtTime(event.end_at)}`} />
         <Info label="地点" value={[event.location, event.city].filter(Boolean).join(' · ') || '待定'} />
         <Info label="名额" value={cap ? `${fmtNum(event.approved_count ?? reg)} / ${fmtNum(cap)} 已通过` : `${fmtNum(reg)} 人报名 · 不限`} />
@@ -65,7 +66,7 @@ export default async function PortalEventDetail({ params }: { params: Promise<{ 
       </div>
 
       {event.summary ? <p style={{ lineHeight: 1.7, color: 'var(--text)' }}>{event.summary}</p> : null}
-      {event.description ? <section style={{ marginTop: 18 }}><h2 style={{ fontSize: 16 }}>活动详情</h2><p style={{ lineHeight: 1.8, color: 'var(--muted)' }}>{event.description}</p></section> : null}
+      {event.description && event.description !== event.summary ? <section style={{ marginTop: 18 }}><h2 style={{ fontSize: 16 }}>活动详情</h2><p style={{ lineHeight: 1.8, color: 'var(--muted)' }}>{event.description}</p></section> : null}
       {event.requirements ? (
         <section style={{ marginTop: 18, padding: 14, background: 'var(--raised)', borderRadius: 8 }}>
           <h2 style={{ fontSize: 14, marginTop: 0 }}>参与要求</h2><p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>{event.requirements}</p>
@@ -81,7 +82,7 @@ function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="panel" style={{ padding: 12 }}>
       <div style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</div>
-      <div style={{ fontWeight: 500, marginTop: 3 }}>{value}</div>
+      <div style={{ fontWeight: 500, marginTop: 3 }} className="num">{value}</div>
     </div>
   );
 }

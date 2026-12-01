@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { VolunteerPill } from '@/components/Pill';
 import { Icon } from '@/components/Icon';
 import { VolunteerForm } from '@/components/VolunteerForm';
+import { Dialog } from '@/components/Dialog';
 import { Toast } from '@/components/Toast';
 
 const STATUSES = [
@@ -25,6 +26,7 @@ export default function VolunteersPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Volunteer | null>(null);
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +34,7 @@ export default function VolunteersPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
@@ -39,6 +42,8 @@ export default function VolunteersPage() {
       const data = await api<{ volunteers: Volunteer[]; total: number }>(`/api/volunteers?${params}`);
       setVolunteers(data.volunteers);
       setTotal(data.total);
+    } catch {
+      setError('加载失败，请稍后重试。');
     } finally {
       setLoading(false);
     }
@@ -90,7 +95,7 @@ export default function VolunteersPage() {
       <div className="title-row">
         <div>
           <h1>志愿者</h1>
-          <div className="sub">共 {fmtNum(total)} 人 · 当前显示 {fmtNum(volunteers.length)} 人</div>
+          <div className="sub">{error ? '加载失败，请重试。' : loading ? '正在载入志愿者…' : `共 ${fmtNum(total)} 人 · 当前显示 ${fmtNum(volunteers.length)} 人`}</div>
         </div>
         <div className="actions">
           <button className="btn primary" onClick={() => setCreating(true)}>
@@ -102,20 +107,27 @@ export default function VolunteersPage() {
       <div className="toolbar">
         <div className="search">
           <Icon name="search" />
-          <input className="input" placeholder="搜索姓名、电话、邮箱、城市、组织" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            className="input"
+            type="search"
+            placeholder="搜索姓名、电话、邮箱"
+            aria-label="搜索志愿者姓名、电话、邮箱、城市、组织"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
-        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 140 }}>
+        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="按状态筛选" style={{ width: 140 }}>
           {STATUSES.map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>
         <div className="spacer" />
-        <span className="count-note">{loading ? '加载中…' : `${volunteers.length} 条`}</span>
+        <span className="count-note">{error ? '—' : loading ? '加载中…' : `${volunteers.length} 条`}</span>
       </div>
 
       <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
-          <table>
+          <table className="t-volunteers t-cards" aria-label="志愿者列表" aria-busy={loading}>
             <thead>
               <tr>
                 <th>姓名</th>
@@ -132,7 +144,16 @@ export default function VolunteersPage() {
               {volunteers.length === 0 ? (
                 <tr>
                   <td colSpan={8}>
-                    <div className="empty">{loading ? '加载中…' : '没有符合条件的志愿者。'}</div>
+                    {loading ? (
+                      <div className="empty">加载中…</div>
+                    ) : error ? (
+                      <div className="empty">
+                        <span>{error}</span>
+                        <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+                      </div>
+                    ) : (
+                      <div className="empty">没有符合条件的志愿者。</div>
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -148,7 +169,7 @@ export default function VolunteersPage() {
                       </Link>
                     </td>
                     <td>{v.title ?? <span style={{ color: 'var(--faint)' }}>—</span>}</td>
-                    <td>{v.city ?? <span style={{ color: 'var(--faint)' }}>—</span>}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{v.city ?? <span style={{ color: 'var(--faint)' }}>—</span>}</td>
                     <td>
                       <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {(v.skills ?? []).slice(0, 3).map((s) => (
@@ -178,22 +199,14 @@ export default function VolunteersPage() {
       </section>
 
       {creating || editing ? (
-        <div className="dialog-backdrop" onClick={() => { setCreating(false); setEditing(null); }}>
-          <div className="dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <header>
-              <h2>{editing ? `编辑 ${editing.name}` : '新增志愿者'}</h2>
-              <button className="btn ghost btn-sm" onClick={() => { setCreating(false); setEditing(null); }} aria-label="关闭">
-                <Icon name="x" />
-              </button>
-            </header>
-            <VolunteerForm
-              initial={editing ?? undefined}
-              submitting={submitting}
-              onSubmit={save}
-              onCancel={() => { setCreating(false); setEditing(null); }}
-            />
-          </div>
-        </div>
+        <Dialog title={editing ? `编辑 ${editing.name}` : '新增志愿者'} onClose={() => { setCreating(false); setEditing(null); }}>
+          <VolunteerForm
+            initial={editing ?? undefined}
+            submitting={submitting}
+            onSubmit={save}
+            onCancel={() => { setCreating(false); setEditing(null); }}
+          />
+        </Dialog>
       ) : null}
 
       <Toast message={toast} />

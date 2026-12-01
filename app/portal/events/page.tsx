@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { fmtDate, fmtTime, fmtNum } from '@/lib/format';
+import { Icon } from '@/components/Icon';
 import type { VEvent } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -31,11 +32,12 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
       <h1 style={{ fontSize: 24, margin: '0 0 4px' }}>活动大厅</h1>
       <p style={{ color: 'var(--muted)', marginTop: 4, marginBottom: 18 }}>选择感兴趣的活动，登录后即可报名。共 {fmtNum(events.length)} 场。</p>
 
-      <form method="get" className="toolbar">
-        <div className="search" style={{ flex: 1, maxWidth: 320 }}>
-          <input className="input" name="q" defaultValue={q} placeholder="搜索活动、地点、分类" />
+      <form method="get" className="toolbar portal-filter">
+        <div className="search">
+          <Icon name="search" />
+          <input className="input" type="search" name="q" defaultValue={q} placeholder="搜索活动、地点、分类" aria-label="搜索活动名称、地点、城市、分类" />
         </div>
-        <select className="input" name="category" defaultValue={category} style={{ width: 150 }}>
+        <select className="input" name="category" defaultValue={category} aria-label="按活动分类筛选" style={{ width: 150 }}>
           <option value="">全部分类</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
@@ -47,18 +49,18 @@ export default async function PortalEvents({ searchParams }: { searchParams: Pro
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
           {events.map((e) => {
-            const reg = e.registered_count ?? 0;
+            const reg = e.approved_count ?? 0;
             const cap = e.capacity ?? 0;
             const full = cap > 0 && reg >= cap;
             return (
-              <Link key={e.id} href={`/portal/events/${e.id}`} className="panel" style={{ padding: 18, display: 'block', color: 'inherit' }}>
+              <Link key={e.id} href={`/portal/events/${e.id}`} className="panel event-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <span className="pill" style={{ height: 20, fontSize: 11 }}>{e.category}</span>
-                  <span className={`pill ${full ? 'neg' : ''}`} style={{ height: 20, fontSize: 11 }}>{cap ? `${reg}/${cap}` : `${reg} 人`}{full ? ' 已满' : ''}</span>
+                  <span className={`pill num ${full ? 'neg' : ''}`} style={{ height: 20, fontSize: 11 }}>{cap ? `${reg} / ${cap}` : `${reg} 人`}{full ? ' 已满' : ''}</span>
                 </div>
-                <h3 style={{ fontSize: 15, margin: '10px 0 6px' }}>{e.title}</h3>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'}</div>
-                {e.summary ? <p style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0 0', lineHeight: 1.6 }}>{e.summary}</p> : null}
+                <h3>{e.title}</h3>
+                <div className="event-meta num">{fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'}</div>
+                {e.summary ? <p className="event-summary">{e.summary}</p> : null}
               </Link>
             );
           })}

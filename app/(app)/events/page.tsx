@@ -8,6 +8,7 @@ import { fmtDate, fmtTime, fmtNum } from '@/lib/format';
 import { EventPill } from '@/components/Pill';
 import { Icon } from '@/components/Icon';
 import { EventForm } from '@/components/EventForm';
+import { Dialog } from '@/components/Dialog';
 import { Toast } from '@/components/Toast';
 
 const STATUSES = [
@@ -24,6 +25,7 @@ export default function EventsPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<VEvent | null>(null);
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -31,12 +33,15 @@ export default function EventsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       if (status) params.set('status', status);
       const data = await api<{ events: VEvent[] }>(`/api/events?${params}`);
       setEvents(data.events);
+    } catch {
+      setError('加载失败，请稍后重试。');
     } finally {
       setLoading(false);
     }
@@ -64,7 +69,9 @@ export default function EventsPage() {
       <div className="title-row">
         <div>
           <h1>活动</h1>
-          <div className="sub">共 {fmtNum(events.length)} 场 · 报名中 {events.filter((e) => e.status === 'open').length}</div>
+          <div className="sub">
+            {error ? '加载失败，请重试。' : loading ? '正在载入活动…' : status ? `当前 ${fmtNum(events.length)} 场` : `共 ${fmtNum(events.length)} 场 · 报名中 ${events.filter((e) => e.status === 'open').length}`}
+          </div>
         </div>
         <div className="actions">
           <button className="btn primary" onClick={() => setCreating(true)}><Icon name="plus" /> 发起活动</button>
@@ -74,18 +81,25 @@ export default function EventsPage() {
       <div className="toolbar">
         <div className="search">
           <Icon name="search" />
-          <input className="input" placeholder="搜索活动名称、地点、城市、分类" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            className="input"
+            type="search"
+            placeholder="搜索活动名称、地点"
+            aria-label="搜索活动名称、地点、城市、分类"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </div>
-        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 140 }}>
+        <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="按状态筛选" style={{ width: 140 }}>
           {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
         <div className="spacer" />
-        <span className="count-note">{loading ? '加载中…' : `${events.length} 条`}</span>
+        <span className="count-note">{error ? '—' : loading ? '加载中…' : `${events.length} 条`}</span>
       </div>
 
       <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
-          <table>
+          <table className="t-events t-cards" aria-label="活动列表" aria-busy={loading}>
             <thead>
               <tr>
                 <th>活动</th><th>分类</th><th>时间</th><th>地点</th><th>状态</th>
@@ -94,7 +108,18 @@ export default function EventsPage() {
             </thead>
             <tbody>
               {events.length === 0 ? (
-                <tr><td colSpan={8}><div className="empty">{loading ? '加载中…' : '没有符合条件的活动。'}</div></td></tr>
+                <tr><td colSpan={8}>
+                  {loading ? (
+                    <div className="empty">加载中…</div>
+                  ) : error ? (
+                    <div className="empty">
+                      <span>{error}</span>
+                      <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+                    </div>
+                  ) : (
+                    <div className="empty">没有符合条件的活动。</div>
+                  )}
+                </td></tr>
               ) : (
                 events.map((e) => {
                   const reg = e.registered_count ?? 0;
@@ -103,10 +128,13 @@ export default function EventsPage() {
                     <tr key={e.id}>
                       <td>
                         <Link href={`/events/${e.id}`} style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'inherit' }}>
-                          <span aria-hidden="true" style={{ width: 4, height: 30, borderRadius: 2, background: e.cover_color || 'var(--accent)', flex: 'none' }} />
+                          <span aria-hidden="true" style={{ width: 4, height: 30, borderRadius: 2, background: 'var(--accent)', flex: 'none' }} />
                           <span style={{ minWidth: 0 }}>
                             <span style={{ display: 'block', fontWeight: 500 }}>{e.title}</span>
-                            {e.summary ? <span className="sub" style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{e.summary}</span> : null}
+                            <span className="sub num mobile-only" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {fmtDate(e.start_at)} {fmtTime(e.start_at)} · {e.location ?? e.city ?? '待定'} · {fmtNum(e.approved_count ?? reg)}{cap ? ` / ${fmtNum(cap)}` : ''}
+                          </span>
+                          {e.summary ? <span className="sub" style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{e.summary}</span> : null}
                           </span>
                         </Link>
                       </td>
@@ -130,15 +158,9 @@ export default function EventsPage() {
       </section>
 
       {creating || editing ? (
-        <div className="dialog-backdrop" onClick={() => { setCreating(false); setEditing(null); }}>
-          <div className="dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width: 'min(680px,100%)' }}>
-            <header>
-              <h2>{editing ? `编辑活动` : '发起活动'}</h2>
-              <button className="btn ghost btn-sm" onClick={() => { setCreating(false); setEditing(null); }} aria-label="关闭"><Icon name="x" /></button>
-            </header>
-            <EventForm initial={editing ?? undefined} submitting={submitting} onSubmit={save} onCancel={() => { setCreating(false); setEditing(null); }} />
-          </div>
-        </div>
+        <Dialog title={editing ? '编辑活动' : '发起活动'} onClose={() => { setCreating(false); setEditing(null); }} width={680}>
+          <EventForm initial={editing ?? undefined} submitting={submitting} onSubmit={save} onCancel={() => { setCreating(false); setEditing(null); }} />
+        </Dialog>
       ) : null}
 
       <Toast message={toast} />

@@ -15,6 +15,7 @@ export default function HoursPage() {
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [events, setEvents] = useState<VEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // form
@@ -28,6 +29,7 @@ export default function HoursPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [h, v, e] = await Promise.all([
         api<{ records: HoursRecord[] }>('/api/hours'),
@@ -37,6 +39,8 @@ export default function HoursPage() {
       setRecords(h.records);
       setVolunteers(v.volunteers);
       setEvents(e.events);
+    } catch {
+      setError('加载失败，请稍后重试。');
     } finally { setLoading(false); }
   }, []);
 
@@ -95,7 +99,7 @@ export default function HoursPage() {
       <div className="title-row">
         <div>
           <h1>时长记录</h1>
-          <div className="sub">共 {records.length} 条 · 合计 {fmtHours(total)} 小时</div>
+          <div className="sub">{error ? '加载失败，请重试。' : loading ? '正在载入时长记录…' : `共 ${records.length} 条 · 合计 ${fmtHours(total)} 时`}</div>
         </div>
         <div className="actions">
           <button className="btn" onClick={exportCsv} disabled={records.length === 0}><Icon name="download" /> 导出 CSV</button>
@@ -144,11 +148,16 @@ export default function HoursPage() {
           </form>
         </Panel>
 
-        <Panel title="记录" meta={`${records.length}`}>
-          {records.length === 0 ? (
+        <Panel title="记录" meta={error ? '—' : `最近 ${Math.min(8, records.length)} 条`}>
+          {error ? (
+            <div className="empty">
+              <span>{error}</span>
+              <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+            </div>
+          ) : records.length === 0 ? (
             <div className="empty">暂无时长记录。</div>
           ) : (
-            <div className="rows" style={{ maxHeight: 360, overflowY: 'auto' }}>
+            <div className="rows">
               {records.slice(0, 8).map((r) => (
                 <div key={r.id} className="row">
                   <Avatar name={r.volunteer_name ?? '?'} size="sm" />
@@ -166,11 +175,22 @@ export default function HoursPage() {
 
       <section className="panel section" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
-          <table>
+          <table className="t-hours t-cards" aria-label="时长记录" aria-busy={loading}>
             <thead><tr><th>志愿者</th><th>项目</th><th>关联活动</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
             <tbody>
               {records.length === 0 ? (
-                <tr><td colSpan={7}><div className="empty">{loading ? '加载中…' : '暂无记录。'}</div></td></tr>
+                <tr><td colSpan={7}>
+                  {loading ? (
+                    <div className="empty">加载中…</div>
+                  ) : error ? (
+                    <div className="empty">
+                      <span>{error}</span>
+                      <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
+                    </div>
+                  ) : (
+                    <div className="empty">暂无记录。</div>
+                  )}
+                </td></tr>
               ) : (
                 records.map((r) => (
                   <tr key={r.id}>
@@ -184,7 +204,7 @@ export default function HoursPage() {
                     <td><span className="pill" style={{ height: 20, fontSize: 11 }}>{r.type}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td>
                     <td className="n num">{fmtHours(r.hours)}<small style={{ color: 'var(--muted)' }}> 时</small></td>
-                    <td className="n"><button className="btn ghost btn-sm" onClick={() => remove(r.id)} aria-label="删除"><Icon name="trash" /></button></td>
+                    <td className="n"><button className="btn ghost btn-sm" onClick={() => remove(r.id)} aria-label={`删除 ${r.title} 的时长记录`}><Icon name="trash" /></button></td>
                   </tr>
                 ))
               )}

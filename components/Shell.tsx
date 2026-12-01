@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 import type { Session } from '@/lib/types';
 import { roleLabel } from '@/lib/roles';
@@ -31,6 +31,45 @@ export function Shell({ session, children }: { session: Session; children: React
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !sidebarRef.current) return;
+      const items = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0);
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    const bodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = bodyOverflow;
+      menuRef.current?.focus();
+    };
+  }, [open]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,16 +92,27 @@ export function Shell({ session, children }: { session: Session; children: React
 
   return (
     <div className="vms-frame">
-      <aside className={`vms-sidebar${open ? ' open' : ''}`} aria-label="主导航">
-        <Link href="/dashboard" className="brand" onClick={() => setOpen(false)}>
-          <span className="brand-mark" aria-hidden="true">
-            <Icon name="heart" size={17} />
-          </span>
-          <span>
-            <span className="brand-name">志愿者管理系统</span>
-            <span className="brand-sub" style={{ display: 'block' }}>星辰公益</span>
-          </span>
-        </Link>
+      <a href="#main-content" className="skip-link">跳到主要内容</a>
+      <aside ref={sidebarRef} id="app-sidebar" className={`vms-sidebar${open ? ' open' : ''}`} aria-label="主导航">
+        <div className="sidebar-top">
+          <Link href="/dashboard" className="brand" onClick={() => setOpen(false)}>
+            <span className="brand-mark" aria-hidden="true">
+              <Icon name="heart" size={17} />
+            </span>
+            <span>
+              <span className="brand-name">志愿者管理系统</span>
+              <span className="brand-sub" style={{ display: 'block' }}>星辰公益</span>
+            </span>
+          </Link>
+          <button
+            ref={closeRef}
+            className="btn ghost btn-sm sidebar-close"
+            onClick={() => setOpen(false)}
+            aria-label="关闭导航"
+          >
+            <Icon name="x" />
+          </button>
+        </div>
 
         {NAV.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + '/');
@@ -101,13 +151,21 @@ export function Shell({ session, children }: { session: Session; children: React
           className="vms-menu-toggle"
           style={{ padding: 12, background: 'var(--ground)', alignItems: 'center', gap: 10 }}
         >
-          <button className="btn" onClick={() => setOpen(true)} aria-label="打开导航" style={{ width: 40, padding: 0 }}>
+          <button
+            ref={menuRef}
+            className="btn"
+            onClick={() => setOpen(true)}
+            aria-label="打开导航"
+            aria-expanded={open}
+            aria-controls="app-sidebar"
+            style={{ width: 40, padding: 0 }}
+          >
             <Icon name="menu" />
           </button>
           <span style={{ fontWeight: 600 }}>志愿者管理系统</span>
         </div>
-        {open ? <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 15 }} /> : null}
-        <main className="vms-sheet">{children}</main>
+        {open ? <div aria-hidden="true" onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 15 }} /> : null}
+        <main className="vms-sheet" id="main-content" tabIndex={-1}>{children}</main>
       </div>
     </div>
   );
