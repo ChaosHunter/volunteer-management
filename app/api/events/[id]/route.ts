@@ -1,19 +1,30 @@
 import { getDb, logActivity, categoryColor } from '@/lib/db';
+import { getSession } from '@/lib/auth';
 import { requireAuth, ok, bad } from '@/lib/api-helpers';
+
+const EVENT_STATUSES = ['draft', 'open', 'ongoing', 'finished', 'cancelled'];
+
+function validRange(start: unknown, end: unknown): boolean {
+  const a = new Date(String(start ?? '')).getTime();
+  const b = new Date(String(end ?? '')).getTime();
+  return Number.isFinite(a) && Number.isFinite(b) && b > a;
+}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const session = await getSession();
   const db = getDb();
   const event = db
     .prepare(
       `SELECT e.*,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status IN ('approved','pending')) AS occupied_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='approved') AS approved_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.checked_in_at IS NOT NULL) AS checked_in_count
        FROM events e WHERE e.id = ?`,
     )
-    .get(id);
-  if (!event) return bad('未找到该活动', 404);
+    .get(id) as Record<string, unknown> | undefined;
+  if (!event || (!session && event.status === 'draft')) return bad('未找到该活动', 404);
   return ok({ event });
 }
 
@@ -27,6 +38,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const existing = db.prepare('SELECT * FROM events WHERE id = ?').get(id) as Record<string, unknown> | undefined;
   if (!existing) return bad('未找到该活动', 404);
 
+  if ('title' in body && !String(body.title ?? '').trim()) return bad('活动名称不能为空');
+  if ('status' in body && !EVENT_STATUSES.includes(String(body.status))) return bad('活动状态无效');
+  const nextStart = 'start_at' in body ? body.start_at : existing.start_at;
+  const nextEnd = 'end_at' in body ? body.end_at : existing.end_at;
+  if (!validRange(nextStart, nextEnd)) return bad('结束时间必须晚于开始时间');
+
   const fields: string[] = [];
   const values: unknown[] = [];
   const scalar = ['title', 'summary', 'description', 'category', 'location', 'city', 'start_at', 'end_at', 'status', 'requirements', 'organizer'];
@@ -38,7 +55,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if ('capacity' in body) {
     fields.push('capacity = ?');
-    values.push(Number(body.capacity ?? 0) || 0);
+    values.push(Math.max(0, Math.trunc(Number(body.capacity ?? 0) || 0)));
   }
   if ('category' in body && !('cover_color' in body)) {
     fields.push('cover_color = ?');

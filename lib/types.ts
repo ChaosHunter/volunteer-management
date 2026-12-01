@@ -51,6 +51,7 @@ export interface VEvent {
   created_at: string;
   updated_at: string;
   registered_count?: number;
+  occupied_count?: number;
   approved_count?: number;
   checked_in_count?: number;
 }

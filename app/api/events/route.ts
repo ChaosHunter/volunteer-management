@@ -1,7 +1,17 @@
 import { getDb, uid, logActivity, categoryColor } from '@/lib/db';
+import { getSession } from '@/lib/auth';
 import { requireAuth, ok, bad } from '@/lib/api-helpers';
 
+const EVENT_STATUSES = ['draft', 'open', 'ongoing', 'finished', 'cancelled'];
+
+function validRange(start: unknown, end: unknown): boolean {
+  const a = new Date(String(start ?? '')).getTime();
+  const b = new Date(String(end ?? '')).getTime();
+  return Number.isFinite(a) && Number.isFinite(b) && b > a;
+}
+
 export async function GET(req: Request) {
+  const session = await getSession();
   const url = new URL(req.url);
   const q = (url.searchParams.get('q') || '').trim();
   const status = url.searchParams.get('status') || '';
@@ -10,6 +20,8 @@ export async function GET(req: Request) {
 
   const where: string[] = [];
   const params: unknown[] = [];
+  // Drafts are internal working copies and must not leak through the public API.
+  if (!session) where.push("e.status != 'draft'");
   if (q) {
     where.push('(e.title LIKE ? OR e.location LIKE ? OR e.city LIKE ? OR e.category LIKE ? OR e.summary LIKE ?)');
     const like = `%${q}%`;
@@ -28,6 +40,7 @@ export async function GET(req: Request) {
     .prepare(
       `SELECT e.*,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status IN ('approved','pending')) AS occupied_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='approved') AS approved_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.checked_in_at IS NOT NULL) AS checked_in_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='pending') AS pending_count
@@ -46,6 +59,9 @@ export async function POST(req: Request) {
   const title = String(body.title || '').trim();
   if (!title) return bad('活动名称不能为空');
   if (!body.start_at || !body.end_at) return bad('请填写活动起止时间');
+  if (!validRange(body.start_at, body.end_at)) return bad('结束时间必须晚于开始时间');
+  const status = String(body.status ?? 'open');
+  if (!EVENT_STATUSES.includes(status)) return bad('活动状态无效');
 
   const db = getDb();
   const id = uid('e');
@@ -63,9 +79,9 @@ export async function POST(req: Request) {
     body.city ?? null,
     body.start_at,
     body.end_at,
-    Number(body.capacity ?? 0) || 0,
+    Math.max(0, Math.trunc(Number(body.capacity ?? 0) || 0)),
     body.cover_color || categoryColor(category),
-    body.status ?? 'open',
+    status,
     body.requirements ?? null,
     body.organizer ?? session.name,
   );
