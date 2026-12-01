@@ -11,13 +11,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     | { event_id: string; volunteer_id: string; status: string; checked_in_at: string | null }
     | undefined;
   if (!reg) return bad('未找到该报名记录', 404);
+  if (reg.status === 'rejected' || reg.status === 'cancelled') return bad('该报名不可签到', 409);
+  if (reg.checked_in_at) return ok({ ok: true, checked_in_at: reg.checked_in_at });
 
   const now = new Date().toISOString();
-  db.prepare("UPDATE registrations SET checked_in_at = ?, status = 'approved' WHERE id = ?").run(now, id);
-
-  const names = db
-    .prepare('SELECT v.name AS vn, e.title AS et FROM volunteers v, events e WHERE v.id=? AND e.id=?')
-    .get(reg.volunteer_id, reg.event_id) as { vn: string; et: string } | undefined;
-  logActivity(db, 'checkin', `${names?.vn ?? '志愿者'} 在「${names?.et ?? ''}」签到`, session.name);
+  db.transaction(() => {
+    db.prepare("UPDATE registrations SET checked_in_at = ?, status = 'approved' WHERE id = ?").run(now, id);
+    const names = db
+      .prepare('SELECT v.name AS vn, e.title AS et FROM volunteers v, events e WHERE v.id=? AND e.id=?')
+      .get(reg.volunteer_id, reg.event_id) as { vn: string; et: string } | undefined;
+    logActivity(db, 'checkin', `${names?.vn ?? '志愿者'} 在「${names?.et ?? ''}」签到`, session.name);
+  }).immediate();
   return ok({ ok: true, checked_in_at: now });
 }

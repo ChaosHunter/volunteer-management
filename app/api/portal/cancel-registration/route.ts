@@ -1,13 +1,13 @@
 import { getDb, logActivity } from '@/lib/db';
-import { requireAuth, ok, bad } from '@/lib/api-helpers';
+import { requireAuth, ok, bad, readJson } from '@/lib/api-helpers';
 import { getOwnVolunteer } from '@/lib/volunteer';
 
 export async function POST(req: Request) {
   const session = await requireAuth();
   if (!session) return bad('请先登录', 401);
-  let body: { registration_id?: string };
-  try { body = await req.json(); } catch { return bad('请求格式错误'); }
-  const regId = String(body.registration_id || '');
+  const body = await readJson(req);
+  if (!body) return bad('请求格式错误');
+  const regId = String(body.registration_id ?? '').trim();
   if (!regId) return bad('缺少报名记录');
 
   const db = getDb();
@@ -17,9 +17,11 @@ export async function POST(req: Request) {
     | undefined;
   if (!reg) return bad('未找到该报名记录', 404);
   if (!own || reg.volunteer_id !== own.id) return bad('无权操作', 403);
-  if (reg.checked_in_at) return bad('已签到的报名无法取消');
+  if (reg.checked_in_at) return bad('已签到的报名无法取消', 409);
 
-  db.prepare('DELETE FROM registrations WHERE id = ?').run(regId);
-  logActivity(db, 'registration', `${own.name} 取消报名`, own.name);
+  db.transaction(() => {
+    db.prepare('DELETE FROM registrations WHERE id = ?').run(regId);
+    logActivity(db, 'registration', `${own.name} 取消报名`, own.name);
+  }).immediate();
   return ok({ ok: true });
 }

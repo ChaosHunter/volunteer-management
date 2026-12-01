@@ -1,8 +1,24 @@
 import { getDb, uid, logActivity } from '@/lib/db';
-import { requireAuth, ok, bad } from '@/lib/api-helpers';
+import {
+  requireAuth,
+  ok,
+  bad,
+  readJson,
+  isOneOf,
+  optionalText,
+  cleanText,
+} from '@/lib/api-helpers';
+import type { VolunteerStatus } from '@/lib/types';
+
+const VOLUNTEER_STATUSES: readonly VolunteerStatus[] = ['active', 'inactive', 'pending', 'blacklisted'];
 
 function parseList(v: unknown): string[] {
-  return Array.isArray(v) ? v.map(String) : [];
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((item): item is string => typeof item === 'string')
+    .slice(0, 20)
+    .map((s) => s.trim().slice(0, 50))
+    .filter(Boolean);
 }
 
 interface VolRow {
@@ -57,17 +73,34 @@ export async function GET(req: Request) {
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     GROUP BY v.id ORDER BY hours DESC, v.name`;
   const rows = db.prepare(sql).all(...params) as VolRow[];
-  const total = db.prepare('SELECT COUNT(*) AS c FROM volunteers').get() as { c: number };
-  return ok({ volunteers: rows.map(shape), total: total.c });
+  const total =
+    session.role === 'volunteer'
+      ? rows.length
+      : ((db.prepare('SELECT COUNT(*) AS c FROM volunteers').get() as { c: number }).c ?? 0);
+  return ok({ volunteers: rows.map(shape), total });
 }
 
 export async function POST(req: Request) {
   const session = await requireAuth();
   if (!session) return bad('未登录', 401);
   if (session.role === 'volunteer') return bad('需要组织者或管理员权限', 403);
-  const body = await req.json();
-  const name = String(body.name || '').trim();
-  if (!name) return bad('姓名不能为空');
+  const body = await readJson(req);
+  if (!body) return bad('请求格式错误');
+  const name = cleanText(body.name, 100);
+  if (!name) return bad('姓名不能为空或过长');
+
+  const gender = optionalText(body.gender, 20);
+  const phone = optionalText(body.phone, 50);
+  const email = optionalText(body.email, 254);
+  const city = optionalText(body.city, 50);
+  const org = optionalText(body.org, 100);
+  const title = optionalText(body.title, 100);
+  const note = optionalText(body.note, 2000);
+  if ([gender, phone, email, city, org, title, note].includes(undefined)) return bad('志愿者信息格式不正确');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('邮箱格式不正确');
+  if ('status' in body && !isOneOf(body.status, VOLUNTEER_STATUSES)) return bad('志愿者状态不正确');
+  if ('skills' in body && !Array.isArray(body.skills)) return bad('技能格式不正确');
+  if ('interests' in body && !Array.isArray(body.interests)) return bad('兴趣格式不正确');
 
   const db = getDb();
   const id = uid('v');
@@ -77,16 +110,16 @@ export async function POST(req: Request) {
   ).run(
     id,
     name,
-    body.gender ?? null,
-    body.phone ?? null,
-    body.email ?? null,
-    body.city ?? null,
-    body.org ?? null,
-    body.title ?? null,
+    gender ?? null,
+    phone ?? null,
+    email ?? null,
+    city ?? null,
+    org ?? null,
+    title ?? null,
     JSON.stringify(parseList(body.skills)),
     JSON.stringify(parseList(body.interests)),
     body.status ?? 'active',
-    body.note ?? null,
+    note ?? null,
   );
   logActivity(db, 'volunteer', `新增志愿者 ${name}`, session.name);
   const row = db.prepare('SELECT * FROM volunteers WHERE id = ?').get(id) as VolRow;
