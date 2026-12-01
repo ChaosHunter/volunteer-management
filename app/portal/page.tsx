@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { getStats, getUpcomingEvents } from '@/lib/stats';
+import { getOrgName } from '@/lib/settings';
 import { getSession } from '@/lib/auth';
 import { fmtDate, fmtTime, fmtHours, fmtNum } from '@/lib/format';
 import { Icon } from '@/components/Icon';
@@ -12,6 +13,8 @@ export default async function PortalHome() {
   const db = getDb();
   const session = await getSession();
   const stats = getStats(db);
+  const orgName = getOrgName(db);
+  const publicEventCount = (db.prepare("SELECT COUNT(*) AS c FROM events WHERE status IN ('open','ongoing','finished')").get() as { c: number }).c;
   const upcoming = getUpcomingEvents(db, 6);
   const announcements = db.prepare('SELECT * FROM announcements WHERE published=1 ORDER BY pinned DESC, created_at DESC LIMIT 4').all() as Announcement[];
 
@@ -20,7 +23,7 @@ export default async function PortalHome() {
       <section style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '44px 36px', marginBottom: 24 }}>
         <h1 className="portal-hero-title">和我们一起，让每一份善意都被记录</h1>
         <p style={{ color: 'var(--muted)', maxWidth: 560, marginTop: 12, lineHeight: 1.7 }}>
-          浏览并报名志愿活动，现场签到，每一小时都会计入你的志愿档案。无需经验，欢迎加入星辰公益。
+          浏览并报名志愿活动，现场签到，每一小时都会计入你的志愿档案。无需经验，欢迎加入{orgName}。
         </p>
         <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
           <Link href="/portal/events" className="btn primary"><Icon name="calendar" /> 浏览活动</Link>
@@ -30,7 +33,7 @@ export default async function PortalHome() {
 
       <div className="kpis kpi-row" style={{ marginBottom: 24 }}>
         <div className="kpi"><div className="kpi-label">志愿者</div><div className="kpi-value num">{fmtNum(stats.volunteers_active)}</div></div>
-        <div className="kpi"><div className="kpi-label">已开展活动</div><div className="kpi-value num">{fmtNum(stats.events_total)}</div></div>
+        <div className="kpi"><div className="kpi-label">活动总数</div><div className="kpi-value num">{fmtNum(publicEventCount)}</div></div>
         <div className="kpi"><div className="kpi-label">累计志愿时长</div><div className="kpi-value num">{fmtHours(stats.hours_total)}<small> 时</small></div></div>
         <div className="kpi"><div className="kpi-label">即将开始</div><div className="kpi-value num">{fmtNum(stats.events_upcoming)}</div></div>
       </div>
@@ -70,7 +73,7 @@ export default async function PortalHome() {
 }
 
 function EventCard({ e }: { e: VEvent }) {
-  const reg = e.approved_count ?? 0;
+  const reg = e.occupied_count ?? e.approved_count ?? 0;
   const cap = e.capacity ?? 0;
   return (
     <Link href={`/portal/events/${e.id}`} className="panel" style={{ padding: 18, display: 'block', color: 'inherit' }}>
