@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { COOKIE_NAME } from '@/lib/auth';
+import { COOKIE_NAME, sessionCookieOptions } from '@/lib/auth';
 
-export async function POST() {
+export async function POST(req: Request) {
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(COOKIE_NAME, '', { httpOnly: true, path: '/', maxAge: 0 });
+  res.cookies.set(COOKIE_NAME, '', { ...sessionCookieOptions(req), maxAge: 0 });
   return res;
 }
