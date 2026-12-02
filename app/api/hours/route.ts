@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   const volunteerId = String(body.volunteer_id ?? '').trim();
   const title = cleanText(body.title, 200);
   const hours = Number(body.hours ?? 0);
-  if (!volunteerId) return bad('缺少志愿者');
+  if (!volunteerId) return bad('缺少参与者');
   if (!title) return bad('请填写项目名称');
   if (!Number.isFinite(hours) || hours <= 0 || hours > 1000) return bad('时长必须大于 0 且不超过 1000');
   if ('date' in body && body.date !== null && body.date !== '' && !isDateString(body.date)) {
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const volunteer = db.prepare('SELECT name FROM volunteers WHERE id = ?').get(volunteerId) as { name: string } | undefined;
-  if (!volunteer) return bad('未找到该志愿者', 404);
+  if (!volunteer) return bad('未找到该参与者', 404);
 
   const eventId = body.event_id ? String(body.event_id) : null;
   if (eventId) {

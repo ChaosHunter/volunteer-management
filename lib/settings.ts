@@ -5,8 +5,19 @@ export function getSetting(db: Database.Database, key: string, fallback = ''): s
   return row?.value ?? fallback;
 }
 
+export function getIntSetting(db: Database.Database, key: string, fallback: number, min: number, max: number): number {
+  const raw = Number(getSetting(db, key, String(fallback)));
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(raw)));
+}
+
+export function getBoolSetting(db: Database.Database, key: string, fallback: boolean): boolean {
+  const val = getSetting(db, key, fallback ? 'true' : 'false');
+  return val === 'true';
+}
+
 export function getOrgName(db: Database.Database): string {
-  return getSetting(db, 'org_name', '星辰公益') || '星辰公益';
+  return getSetting(db, 'org_name', '星辰活动') || '星辰活动';
 }
 
 export function getHoursRound(db: Database.Database): number {

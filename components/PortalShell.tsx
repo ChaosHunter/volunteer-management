@@ -8,10 +8,11 @@ import type { Session } from '@/lib/types';
 const NAV = [
   { href: '/portal', label: '首页' },
   { href: '/portal/events', label: '活动大厅' },
+  { href: '/portal/organizer-apply', label: '组织入驻' },
   { href: '/portal/my', label: '我的空间' },
 ];
 
-export function PortalShell({ session, orgName = '星辰公益', children }: { session: Session | null; orgName?: string; children: React.ReactNode }) {
+export function PortalShell({ session, orgName = '星辰活动', children }: { session: Session | null; orgName?: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -27,10 +28,10 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
       <header className="portal-header">
         <div className="portal-header-inner">
           <Link href="/portal" className="portal-brand">
-            <span className="portal-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
+            <span className="portal-mark" aria-hidden="true"><Icon name="calendar" size={17} /></span>
             <span className="portal-brand-text">
-              志愿者管理系统
-              <span className="portal-brand-sub">{orgName} · 志愿者前台</span>
+              活动组织管理平台
+              <span className="portal-brand-sub">{orgName} · 活动中心</span>
             </span>
           </Link>
 
@@ -55,7 +56,7 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
             ) : (
               <>
                 <Link href="/login" className="btn">登录</Link>
-                <Link href="/portal/register" className="btn primary"><Icon name="plus" /> 成为志愿者</Link>
+                <Link href="/portal/register" className="btn primary"><Icon name="plus" /> 立即加入</Link>
               </>
             )}
           </div>
@@ -64,7 +65,18 @@ export function PortalShell({ session, orgName = '星辰公益', children }: { s
 
       <main className="portal-main" id="portal-main" tabIndex={-1}>{children}</main>
 
-      <footer className="portal-footer">志愿者管理系统 · {orgName} · 让每一份善意都被记录</footer>
+      <footer className="portal-footer">
+        活动组织管理平台 · {orgName} · 让每一次活动高效有序
+        <span aria-hidden="true"> · </span>
+        <a
+          href="https://github.com/ChaosHunter/volunteer-management"
+          target="_blank"
+          rel="noreferrer noopener"
+          style={{ color: 'var(--accent)' }}
+        >
+          GitHub 源码
+        </a>
+      </footer>
     </div>
   );
 }

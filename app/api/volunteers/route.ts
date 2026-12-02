@@ -96,9 +96,9 @@ export async function POST(req: Request) {
   const org = optionalText(body.org, 100);
   const title = optionalText(body.title, 100);
   const note = optionalText(body.note, 2000);
-  if ([gender, phone, email, city, org, title, note].includes(undefined)) return bad('志愿者信息格式不正确');
+  if ([gender, phone, email, city, org, title, note].includes(undefined)) return bad('参与者信息格式不正确');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('邮箱格式不正确');
-  if ('status' in body && !isOneOf(body.status, VOLUNTEER_STATUSES)) return bad('志愿者状态不正确');
+  if ('status' in body && !isOneOf(body.status, VOLUNTEER_STATUSES)) return bad('参与者状态不正确');
   if ('skills' in body && !Array.isArray(body.skills)) return bad('技能格式不正确');
   if ('interests' in body && !Array.isArray(body.interests)) return bad('兴趣格式不正确');
 
@@ -121,7 +121,7 @@ export async function POST(req: Request) {
     body.status ?? 'active',
     note ?? null,
   );
-  logActivity(db, 'volunteer', `新增志愿者 ${name}`, session.name);
+  logActivity(db, 'volunteer', `新增参与者 ${name}`, session.name);
   const row = db.prepare('SELECT * FROM volunteers WHERE id = ?').get(id) as VolRow;
   return ok(shape(row), { status: 201 });
 }

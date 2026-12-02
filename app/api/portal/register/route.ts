@@ -67,7 +67,7 @@ export async function POST(req: Request) {
         JSON.stringify(stringList(body.interests)),
         userId,
       );
-      logActivity(db, 'volunteer', `新志愿者自助注册 ${name}`, name);
+      logActivity(db, 'volunteer', `新参与者自助注册 ${name}`, name);
     }).immediate();
   } catch (error) {
     if (isUniqueViolation(error)) return bad('该邮箱已注册，请直接登录', 409);

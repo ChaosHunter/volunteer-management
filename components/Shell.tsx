@@ -18,8 +18,9 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { href: '/dashboard', label: '工作台', icon: 'home' },
-  { href: '/volunteers', label: '志愿者', icon: 'users' },
-  { href: '/events', label: '活动', icon: 'calendar' },
+  { href: '/volunteers', label: '参与者', icon: 'users' },
+  { href: '/events', label: '活动管理', icon: 'calendar' },
+  { href: '/organizations', label: '组织审核', icon: 'shield', countKey: 'orgs_pending_review' },
   { href: '/registrations', label: '报名管理', icon: 'checkCircle', countKey: 'registrations_pending' },
   { href: '/hours', label: '时长记录', icon: 'clock' },
   { href: '/announcements', label: '公告', icon: 'bell' },
@@ -27,7 +28,7 @@ const NAV: NavItem[] = [
   { href: '/settings', label: '设置', icon: 'settings' },
 ];
 
-export function Shell({ session, orgName = '星辰公益', children }: { session: Session; orgName?: string; children: React.ReactNode }) {
+export function Shell({ session, orgName = '星辰活动', children }: { session: Session; orgName?: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -98,10 +99,10 @@ export function Shell({ session, orgName = '星辰公益', children }: { session
         <div className="sidebar-top">
           <Link href="/dashboard" className="brand" onClick={() => setOpen(false)}>
             <span className="brand-mark" aria-hidden="true">
-              <Icon name="heart" size={17} />
+              <Icon name="calendar" size={17} />
             </span>
             <span>
-              <span className="brand-name">志愿者管理系统</span>
+              <span className="brand-name">活动管理系统</span>
               <span className="brand-sub" style={{ display: 'block' }}>{orgName}</span>
             </span>
           </Link>
@@ -144,6 +145,14 @@ export function Shell({ session, orgName = '星辰公益', children }: { session
               <Icon name="logout" />
             </button>
           </div>
+          <a
+            href="https://github.com/ChaosHunter/volunteer-management"
+            target="_blank"
+            rel="noreferrer noopener"
+            style={{ display: 'block', padding: '0 8px 8px', fontSize: 11, color: 'var(--faint)' }}
+          >
+            源码 · GitHub
+          </a>
         </div>
       </aside>
 
@@ -163,7 +172,7 @@ export function Shell({ session, orgName = '星辰公益', children }: { session
           >
             <Icon name="menu" />
           </button>
-          <span style={{ fontWeight: 600 }}>志愿者管理系统</span>
+          <span style={{ fontWeight: 600 }}>活动管理系统</span>
         </div>
         {open ? <div aria-hidden="true" onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 15 }} /> : null}
         <main className="vms-sheet" id="main-content" tabIndex={-1}>

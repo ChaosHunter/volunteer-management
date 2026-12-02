@@ -45,7 +45,7 @@ export default function DashboardPage() {
   const finding =
     stats.registrations_pending > 0
       ? `${stats.registrations_pending} 条报名待审核，待审核报名已占用名额，请及时处理。`
-      : `本月累计 ${fmtHours(stats.hours_this_month)} 小时志愿服务，${stats.active_volunteers_this_month} 人参与。`;
+      : `本月累计 ${fmtHours(stats.hours_this_month)} 小时活动参与，${stats.active_volunteers_this_month} 人参与。`;
 
   return (
     <>
@@ -67,12 +67,12 @@ export default function DashboardPage() {
 
       <KpiStrip>
         <Kpi
-          label="志愿者总数"
+          label="参与者总数"
           value={fmtNum(stats.volunteers_total)}
           caption={`活跃 ${fmtNum(stats.volunteers_active)} · 本月新增 ${fmtNum(stats.volunteers_new_this_month)}`}
         />
         <Kpi
-          label="累计志愿时长"
+          label="累计活动时长"
           value={fmtHours(stats.hours_total)}
           unit="时"
           caption={`本月 ${fmtHours(stats.hours_this_month)} 时`}
@@ -92,7 +92,7 @@ export default function DashboardPage() {
       <div className="split" style={{ marginTop: 'var(--gap)' }}>
         <div style={{ display: 'grid', gap: 'var(--gap)', minWidth: 0 }}>
           <Panel
-            title="志愿时长趋势"
+            title="参与时长趋势"
             meta="近 12 个月 · 单位：小时"
             action={
               <Link href="/reports" className="card-link">
@@ -101,7 +101,7 @@ export default function DashboardPage() {
             }
           >
             <div className="chart">
-              <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} label="志愿时长趋势" />
+              <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} label="参与时长趋势" />
             </div>
             <div className="count-note" style={{ marginTop: 8 }}>
               区间内合计 {fmtHours(trend.reduce((s, t) => s + t.hours, 0))} 时 · 峰值 {fmtHours(trendMax)} 时
@@ -112,8 +112,8 @@ export default function DashboardPage() {
             <Panel title="活动分类" meta={`${byCategory.length} 类`}>
               <BarChart data={byCategory} height={190} label="活动分类" />
             </Panel>
-            <Panel title="志愿者状态" meta="全部">
-              <RingChart data={statusDist} size={150} label="志愿者状态" />
+            <Panel title="参与者状态" meta="全部">
+              <RingChart data={statusDist} size={150} label="参与者状态" />
             </Panel>
           </div>
 

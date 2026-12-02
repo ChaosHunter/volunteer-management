@@ -34,7 +34,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
        WHERE v.id = ? GROUP BY v.id`,
     )
     .get(id) as Record<string, unknown> | undefined;
-  if (!row) return bad('未找到该志愿者', 404);
+  if (!row) return bad('未找到该参与者', 404);
   if (session.role === 'volunteer' && row.user_id !== session.uid) return bad('无权查看', 403);
   return ok({ ...row, skills: safeJson(row.skills as string), interests: safeJson(row.interests as string) });
 }
@@ -48,11 +48,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const db = getDb();
 
   const existing = db.prepare('SELECT * FROM volunteers WHERE id = ?').get(id) as Record<string, unknown> | undefined;
-  if (!existing) return bad('未找到该志愿者', 404);
+  if (!existing) return bad('未找到该参与者', 404);
 
   const isAdmin = session.role === 'admin' || session.role === 'organizer';
   if (session.role === 'volunteer' && existing.user_id !== session.uid) return bad('无权修改', 403);
-  if (!isAdmin && 'status' in body) return bad('无权修改志愿者状态', 403);
+  if (!isAdmin && 'status' in body) return bad('无权修改参与者状态', 403);
 
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -79,13 +79,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   for (const key of scalar) {
     if (!(key in body)) continue;
     const value = optionalText(body[key], limits[key] ?? 500);
-    if (value === undefined) return bad('志愿者信息格式不正确');
+    if (value === undefined) return bad('参与者信息格式不正确');
     if (key === 'email' && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return bad('邮箱格式不正确');
     fields.push(`${key} = ?`);
     values.push(value);
   }
   if (isAdmin && 'status' in body) {
-    if (!isOneOf(body.status, VOLUNTEER_STATUSES)) return bad('志愿者状态不正确');
+    if (!isOneOf(body.status, VOLUNTEER_STATUSES)) return bad('参与者状态不正确');
     fields.push('status = ?');
     values.push(body.status);
   }
@@ -103,7 +103,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   fields.push("updated_at = datetime('now')");
   values.push(id);
   db.prepare(`UPDATE volunteers SET ${fields.join(', ')} WHERE id = ?`).run(...values);
-  logActivity(db, 'volunteer', `更新志愿者 ${nextName}`, session.name);
+  logActivity(db, 'volunteer', `更新参与者 ${nextName}`, session.name);
   return ok({ ok: true });
 }
 
@@ -114,10 +114,10 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const db = getDb();
   const existing = db.prepare('SELECT name FROM volunteers WHERE id = ?').get(id) as { name: string } | undefined;
-  if (!existing) return bad('未找到该志愿者', 404);
+  if (!existing) return bad('未找到该参与者', 404);
   db.transaction(() => {
     db.prepare('DELETE FROM volunteers WHERE id = ?').run(id);
-    logActivity(db, 'volunteer', `删除志愿者 ${existing.name}`, session.name);
+    logActivity(db, 'volunteer', `删除参与者 ${existing.name}`, session.name);
   }).immediate();
   return ok({ ok: true });
 }

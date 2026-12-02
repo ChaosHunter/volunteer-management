@@ -73,7 +73,7 @@ export default function RegistrationsPage() {
         <div className="table-wrap">
           <table className="t-registrations t-cards" aria-label="报名列表" aria-busy={loading}>
             <thead>
-              <tr><th>志愿者</th><th>活动</th><th>报名时间</th><th>状态</th><th>签到 / 签退</th><th className="n">时长</th><th aria-label="操作" /></tr>
+              <tr><th>参与者</th><th>活动</th><th>报名时间</th><th>状态</th><th>签到 / 签退</th><th className="n">时长</th><th aria-label="操作" /></tr>
             </thead>
             <tbody>
               {regs.length === 0 ? (
@@ -111,7 +111,27 @@ export default function RegistrationsPage() {
                     <td className="n" style={{ whiteSpace: 'nowrap' }}>
                       {r.status === 'pending' ? (
                         <>
-                          <button className="btn ghost btn-sm" onClick={() => act(() => api(`/api/registrations/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'approved' }) }), '已通过')}>通过</button>
+                          <button
+                            className="btn ghost btn-sm"
+                            onClick={async () => {
+                              try {
+                                const res = await api<{ auto_rejected_conflicts?: number }>(`/api/registrations/${r.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ status: 'approved' }),
+                                });
+                                notify(
+                                  res.auto_rejected_conflicts
+                                    ? `已通过（并自动作废 ${res.auto_rejected_conflicts} 个冲突待审报名）`
+                                    : '已通过',
+                                );
+                                await load();
+                              } catch (err) {
+                                notify(err instanceof Error ? err.message : '操作失败');
+                              }
+                            }}
+                          >
+                            通过
+                          </button>
                           <button className="btn ghost btn-sm" onClick={() => act(() => api(`/api/registrations/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'rejected' }) }), '已拒绝')}>拒绝</button>
                         </>
                       ) : null}

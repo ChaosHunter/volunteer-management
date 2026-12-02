@@ -42,7 +42,7 @@ export default async function VolunteerDetail({ params }: { params: Promise<{ id
           <div style={{ minWidth: 0 }}>
             <h1>{volunteer.name}</h1>
             <div className="sub">
-              {volunteer.title ?? '志愿者'} · {volunteer.org ?? '—'} · {volunteer.city ?? '—'} · 加入 {fmtDate(volunteer.joined_at)}
+              {volunteer.title ?? '参与者'} · {volunteer.org ?? '—'} · {volunteer.city ?? '—'} · 加入 {fmtDate(volunteer.joined_at)}
             </div>
           </div>
         </div>

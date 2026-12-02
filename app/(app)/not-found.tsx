@@ -7,7 +7,7 @@ export default function AppNotFound() {
       <p>它可能已被删除，或链接有误。</p>
       <div className="actions">
         <Link href="/dashboard" className="btn primary">返回工作台</Link>
-        <Link href="/volunteers" className="btn">查看志愿者</Link>
+        <Link href="/volunteers" className="btn">查看参与者</Link>
       </div>
     </div>
   );

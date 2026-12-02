@@ -47,23 +47,23 @@ export default function ReportsPage() {
   return (
     <>
       <div className="title-row">
-        <div><h1>报表</h1><div className="sub">{orgName} · 志愿服务数据汇总 · 全部来自真实记录</div></div>
+        <div><h1>报表</h1><div className="sub">{orgName} · 活动数据汇总 · 全部来自真实记录</div></div>
         <div className="actions">
-          <ExportButton filename={`志愿者报表-${today}.csv`} header={['姓名', '城市', '组织', '状态', '累计时长', '参与活动']} rows={volunteerRows.map((r) => [r.name, r.city ?? '', r.org ?? '', STATUS_LABELS[r.status] ?? r.status, Math.round(r.hours * 10) / 10, r.events])} label="导出志愿者" />
-          <ExportButton filename={`时长明细-${today}.csv`} header={['志愿者', '项目', '类型', '时长', '日期']} rows={hoursRows.map((r) => [r.volunteer, r.title, r.type, r.hours, r.date])} label="导出时长明细" />
+          <ExportButton filename={`参与者报表-${today}.csv`} header={['姓名', '城市', '组织', '状态', '累计时长', '参与活动']} rows={volunteerRows.map((r) => [r.name, r.city ?? '', r.org ?? '', STATUS_LABELS[r.status] ?? r.status, Math.round(r.hours * 10) / 10, r.events])} label="导出参与者" />
+          <ExportButton filename={`时长明细-${today}.csv`} header={['参与者', '项目', '类型', '时长', '日期']} rows={hoursRows.map((r) => [r.volunteer, r.title, r.type, r.hours, r.date])} label="导出时长明细" />
         </div>
       </div>
 
       <KpiStrip>
-        <Kpi label="志愿者总数" value={fmtNum(stats.volunteers_total)} caption={`活跃 ${fmtNum(stats.volunteers_active)}`} />
+        <Kpi label="参与者总数" value={fmtNum(stats.volunteers_total)} caption={`活跃 ${fmtNum(stats.volunteers_active)}`} />
         <Kpi label="累计时长" value={fmtHours(stats.hours_total)} unit="时" caption={`今年 ${fmtHours(hoursThisYear.s)} 时`} />
         <Kpi label="活动总数" value={fmtNum(stats.events_total)} caption={`报名中 ${fmtNum(stats.events_open)}`} />
         <Kpi label="总报名" value={fmtNum(stats.registrations_total)} caption={`已签到 ${fmtNum(stats.checkins_total)}`} />
       </KpiStrip>
 
       <div className="split-2" style={{ marginTop: 'var(--gap)' }}>
-        <Panel title="志愿时长趋势" meta="近 12 个月 · 小时">
-          <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} height={220} label="志愿时长趋势" />
+        <Panel title="参与时长趋势" meta="近 12 个月 · 小时">
+          <LineChart data={trend.map((t) => ({ label: t.label, value: t.hours }))} height={220} label="参与时长趋势" />
         </Panel>
         <Panel title="活动分类分布" meta={`${byCategory.length} 类`}>
           <BarChart data={byCategory} height={220} label="活动分类分布" />
@@ -71,8 +71,8 @@ export default function ReportsPage() {
       </div>
 
       <div className="split-2" style={{ marginTop: 'var(--gap)' }}>
-        <Panel title="志愿者状态" meta="全部">
-          <RingChart data={statusDist} size={160} label="志愿者状态" />
+        <Panel title="参与者状态" meta="全部">
+          <RingChart data={statusDist} size={160} label="参与者状态" />
         </Panel>
         <Panel title="时长排行" meta={`Top ${Math.min(10, topVolunteers.length)}`}>
           <div className="table-wrap">
@@ -96,9 +96,9 @@ export default function ReportsPage() {
         </Panel>
       </div>
 
-      <Panel title="志愿者明细" meta={`${volunteerRows.length} 人`} className="section">
+      <Panel title="参与者明细" meta={`${volunteerRows.length} 人`} className="section">
         <div className="table-wrap">
-          <table className="t-report-detail" aria-label="志愿者明细">
+          <table className="t-report-detail" aria-label="参与者明细">
             <thead><tr><th>姓名</th><th>城市</th><th>组织</th><th>状态</th><th className="n">参与活动</th><th className="n">累计时长</th></tr></thead>
             <tbody>
               {volunteerRows.length === 0 ? (

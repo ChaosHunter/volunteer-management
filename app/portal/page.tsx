@@ -21,20 +21,21 @@ export default async function PortalHome() {
   return (
     <>
       <section className="portal-hero">
-        <h1 className="portal-hero-title">和我们一起，让每一份善意都被记录</h1>
+        <h1 className="portal-hero-title">高效组织与参与每一场精彩线下活动</h1>
         <p>
-          浏览并报名志愿活动，现场签到，每一小时都会计入你的志愿档案。无需经验，欢迎加入{orgName}。
+          浏览并报名各类社群、运动、沙龙与市集活动，支持一键导航到场、定位/扫码签到以及行前日历提醒。主办方也可快捷入驻发起活动。欢迎来到{orgName}。
         </p>
         <div className="portal-hero-actions">
           <Link href="/portal/events" className="btn primary"><Icon name="calendar" /> 浏览活动</Link>
-          {session ? <Link href="/portal/my" className="btn">我的空间</Link> : <Link href="/portal/register" className="btn">成为志愿者</Link>}
+          <Link href="/portal/organizer-apply" className="btn">组织者快速入驻</Link>
+          {session ? <Link href="/portal/my" className="btn">我的空间</Link> : <Link href="/portal/register" className="btn">注册成为参与者</Link>}
         </div>
       </section>
 
       <div className="kpis kpi-row" style={{ marginBottom: 24 }}>
-        <div className="kpi"><div className="kpi-label">志愿者</div><div className="kpi-value num">{fmtNum(stats.volunteers_active)}</div></div>
+        <div className="kpi"><div className="kpi-label">活跃参与者</div><div className="kpi-value num">{fmtNum(stats.volunteers_active)}</div></div>
         <div className="kpi"><div className="kpi-label">活动总数</div><div className="kpi-value num">{fmtNum(publicEventCount)}</div></div>
-        <div className="kpi"><div className="kpi-label">累计志愿时长</div><div className="kpi-value num">{fmtHours(stats.hours_total)}<small> 时</small></div></div>
+        <div className="kpi"><div className="kpi-label">累计活动时长</div><div className="kpi-value num">{fmtHours(stats.hours_total)}<small> 时</small></div></div>
         <div className="kpi"><div className="kpi-label">即将开始</div><div className="kpi-value num">{fmtNum(stats.events_upcoming)}</div></div>
       </div>
 
@@ -54,7 +55,7 @@ export default async function PortalHome() {
 
       {announcements.length > 0 ? (
         <section>
-          <h2 style={{ fontSize: 18, margin: '0 0 14px' }}>公告</h2>
+          <h2 style={{ fontSize: 18, margin: '0 0 14px' }}>平台公告</h2>
           <div style={{ display: 'grid', gap: 10 }}>
             {announcements.map((a) => (
               <div key={a.id} className="panel" style={{ padding: 16 }}>

@@ -5,7 +5,9 @@
 
 [简体中文](./README.md) | English
 
-A polished, offline-capable **full-stack volunteer management system**. It covers volunteers, events, sign-ups, on-site check-in/check-out, service hours, announcements and reports, with a live dashboard.
+> Source repository: [github.com/ChaosHunter/volunteer-management](https://github.com/ChaosHunter/volunteer-management)
+
+A polished, offline-capable **full-stack activity organization platform**. It covers volunteers, events, sign-ups, on-site check-in/check-out, service hours, announcements and reports, with a live dashboard.
 
 > All sample data in this repository is fictional and intended for demonstration only.
 

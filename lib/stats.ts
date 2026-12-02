@@ -15,6 +15,8 @@ export function getStats(db: Database.Database): Stats {
     events_total: one('SELECT COUNT(*) AS c FROM events'),
     events_open: one("SELECT COUNT(*) AS c FROM events WHERE status IN ('open','ongoing')"),
     events_upcoming: one("SELECT COUNT(*) AS c FROM events WHERE start_at > datetime('now') AND status IN ('open','ongoing')"),
+    events_pending_review: one("SELECT COUNT(*) AS c FROM events WHERE status = 'pending_review'"),
+    orgs_pending_review: one("SELECT COUNT(*) AS c FROM organizations WHERE status = 'pending'"),
     hours_total: sum('SELECT SUM(hours) AS s FROM hours_records'),
     hours_this_month: sum("SELECT SUM(hours) AS s FROM hours_records WHERE date >= date('now','start of month')"),
     registrations_total: one('SELECT COUNT(*) AS c FROM registrations'),
@@ -27,8 +29,8 @@ export function getStats(db: Database.Database): Stats {
 }
 
 export interface TrendPoint {
-  month: string; // YYYY-MM
-  label: string; // M月
+  month: string;
+  label: string;
   hours: number;
 }
 
@@ -65,7 +67,7 @@ export function getEventsByCategory(db: Database.Database): NamedCount[] {
 }
 
 export function getVolunteerStatusDist(db: Database.Database): NamedCount[] {
-  const labels: Record<string, string> = { active: '活跃', pending: '待审核', inactive: '停用', blacklisted: '黑名单' };
+  const labels: Record<string, string> = { active: '已认证/活跃', pending: '待审核', inactive: '停用', blacklisted: '黑名单' };
   const rows = db.prepare('SELECT status AS name, COUNT(*) AS value FROM volunteers GROUP BY status').all() as NamedCount[];
   return rows.map((r) => ({ name: labels[r.name] ?? r.name, value: r.value })).sort((a, b) => b.value - a.value);
 }
@@ -97,7 +99,13 @@ export function getRecentActivity(db: Database.Database, limit = 8): ActivityIte
 export function getUpcomingEvents(db: Database.Database, limit = 5): VEvent[] {
   return db
     .prepare(
-      `SELECT e.*, (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
+      `SELECT e.id, e.title, e.summary, e.description, e.category, e.location, e.city, e.start_at, e.end_at,
+              e.capacity, e.cover_color, e.status, e.requirements, e.organizer, e.owner_user_id,
+              e.organization_id, e.require_kyc,
+              e.checkin_required, e.geofence_enabled, e.checkin_lat, e.checkin_lng, e.checkin_radius_m,
+              e.allowance_type, e.allowance_amount, e.allowance_budget, e.allowance_note, e.allowed_payout_methods,
+              e.created_at, e.updated_at,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id) AS registered_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status IN ('approved','pending')) AS occupied_count,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id=e.id AND r.status='approved') AS approved_count
        FROM events e WHERE e.start_at > datetime('now') AND e.status IN ('open','ongoing')

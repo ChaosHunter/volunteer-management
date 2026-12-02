@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 
 export default function LoginPage() {
@@ -39,15 +40,15 @@ export default function LoginPage() {
       <div className="panel" style={{ width: 'min(400px, 100%)', padding: 32 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
           <span className="brand-mark" style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--primary)', color: '#fff', display: 'grid', placeItems: 'center' }}>
-            <Icon name="heart" size={20} />
+            <Icon name="calendar" size={20} />
           </span>
           <div>
-            <div style={{ fontWeight: 600, fontSize: 17 }}>志愿者管理系统</div>
-            <div style={{ fontSize: 12, color: 'var(--faint)' }}>星辰公益</div>
+            <div style={{ fontWeight: 600, fontSize: 17 }}>活动组织管理系统</div>
+            <div style={{ fontSize: 12, color: 'var(--faint)' }}>星辰活动</div>
           </div>
         </div>
         <h1 style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>登录</h1>
-        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 20 }}>使用工作账号进入管理后台。</p>
+        <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 20 }}>使用账号进入活动平台或管理后台。</p>
 
         <form onSubmit={onSubmit} style={{ display: 'grid', gap: 14 }}>
           <div className="field">
@@ -64,11 +65,27 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: 20, padding: 14, background: 'var(--raised)', borderRadius: 8, fontSize: 12, color: 'var(--muted)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14, fontSize: 12 }}>
+          <Link href="/portal/register" style={{ color: 'var(--accent)' }}>注册参与者账号</Link>
+          <Link href="/portal/organizer-apply" style={{ color: 'var(--accent)' }}>组织快速入驻</Link>
+        </div>
+
+        <div style={{ marginTop: 18, padding: 14, background: 'var(--raised)', borderRadius: 8, fontSize: 12, color: 'var(--muted)' }}>
           <div style={{ fontWeight: 500, color: 'var(--text)', marginBottom: 6 }}>演示账号</div>
           <div className="mono">admin@vms.local / admin123</div>
           <div className="mono">organizer@vms.local / organizer123</div>
           <div className="mono">volunteer@vms.local / volunteer123</div>
+        </div>
+
+        <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12 }}>
+          <a
+            href="https://github.com/ChaosHunter/volunteer-management"
+            target="_blank"
+            rel="noreferrer noopener"
+            style={{ color: 'var(--faint)' }}
+          >
+            GitHub 源码
+          </a>
         </div>
       </div>
     </main>

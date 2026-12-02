@@ -55,7 +55,7 @@ export default function HoursPage() {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    if (!volunteerId) { notify('请选择志愿者'); return; }
+    if (!volunteerId) { notify('请选择参与者'); return; }
     if (!Number.isFinite(Number(hours)) || Number(hours) <= 0) { notify('时长必须大于 0'); return; }
     setSubmitting(true);
     try {
@@ -89,13 +89,13 @@ export default function HoursPage() {
   }
 
   function exportCsv() {
-    const header = ['志愿者', '项目', '关联活动', '类型', '时长(小时)', '日期'];
+    const header = ['参与者', '项目', '关联活动', '类型', '时长(小时)', '日期'];
     const lines = records.map((r) => [r.volunteer_name ?? '', r.title, eventTitle(r), r.type, r.hours, r.date].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','));
     const csv = '﻿' + [header.join(','), ...lines].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `志愿时长-${localToday()}.csv`; a.click();
+    a.href = url; a.download = `参与时长-${localToday()}.csv`; a.click();
     URL.revokeObjectURL(url);
   }
 
@@ -114,12 +114,12 @@ export default function HoursPage() {
       </div>
 
       <div className="split-2">
-        <Panel title="登记时长" meta="为志愿者补登记">
+        <Panel title="登记时长" meta="为参与者补登记">
           <form onSubmit={add} className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
             <div className="field">
-              <label htmlFor="h-vol">志愿者 *</label>
+              <label htmlFor="h-vol">参与者 *</label>
               <select id="h-vol" className="input" value={volunteerId} onChange={(e) => setVolunteerId(e.target.value)} required>
-                <option value="">选择志愿者…</option>
+                <option value="">选择参与者…</option>
                 {volunteers.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </div>
@@ -183,7 +183,7 @@ export default function HoursPage() {
       <section className="panel section" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
           <table className="t-hours t-cards" aria-label="时长记录" aria-busy={loading}>
-            <thead><tr><th>志愿者</th><th>项目</th><th>关联活动</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
+            <thead><tr><th>参与者</th><th>项目</th><th>关联活动</th><th>类型</th><th>日期</th><th className="n">时长</th><th aria-label="操作" /></tr></thead>
             <tbody>
               {records.length === 0 ? (
                 <tr><td colSpan={7}>

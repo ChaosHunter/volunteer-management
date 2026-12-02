@@ -70,7 +70,7 @@ export default function VolunteersPage() {
         notify('已保存');
       } else {
         await api('/api/volunteers', { method: 'POST', body: JSON.stringify(data) });
-        notify('已新增志愿者');
+        notify('已新增参与者');
       }
       setEditing(null);
       setCreating(false);
@@ -83,7 +83,7 @@ export default function VolunteersPage() {
   }
 
   async function remove(v: Volunteer) {
-    if (!confirm(`确定删除志愿者「${v.name}」？此操作不可撤销。`)) return;
+    if (!confirm(`确定删除参与者「${v.name}」？此操作不可撤销。`)) return;
     try {
       await api(`/api/volunteers/${v.id}`, { method: 'DELETE' });
       notify('已删除');
@@ -97,12 +97,12 @@ export default function VolunteersPage() {
     <>
       <div className="title-row">
         <div>
-          <h1>志愿者</h1>
-          <div className="sub">{error ? '加载失败，请重试。' : loading ? '正在载入志愿者…' : `共 ${fmtNum(total)} 人 · 当前显示 ${fmtNum(volunteers.length)} 人`}</div>
+          <h1>参与者</h1>
+          <div className="sub">{error ? '加载失败，请重试。' : loading ? '正在载入参与者…' : `共 ${fmtNum(total)} 人 · 当前显示 ${fmtNum(volunteers.length)} 人`}</div>
         </div>
         <div className="actions">
           <button className="btn primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" /> 新增志愿者
+            <Icon name="plus" /> 新增参与者
           </button>
         </div>
       </div>
@@ -114,7 +114,7 @@ export default function VolunteersPage() {
             className="input"
             type="search"
             placeholder="搜索姓名、电话、邮箱"
-            aria-label="搜索志愿者姓名、电话、邮箱、城市、组织"
+            aria-label="搜索参与者姓名、电话、邮箱、城市、组织"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -130,7 +130,7 @@ export default function VolunteersPage() {
 
       <section className="panel" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="table-wrap">
-          <table className="t-volunteers t-cards" aria-label="志愿者列表" aria-busy={loading}>
+          <table className="t-volunteers t-cards" aria-label="参与者列表" aria-busy={loading}>
             <thead>
               <tr>
                 <th>姓名</th>
@@ -155,7 +155,7 @@ export default function VolunteersPage() {
                         <span className="state-actions"><button className="btn btn-sm" onClick={load}>重试</button></span>
                       </div>
                     ) : (
-                      <div className="empty">没有符合条件的志愿者。</div>
+                      <div className="empty">没有符合条件的参与者。</div>
                     )}
                   </td>
                 </tr>
@@ -204,7 +204,7 @@ export default function VolunteersPage() {
       </section>
 
       {creating || editing ? (
-        <Dialog title={editing ? `编辑 ${editing.name}` : '新增志愿者'} onClose={() => { setCreating(false); setEditing(null); }}>
+        <Dialog title={editing ? `编辑 ${editing.name}` : '新增参与者'} onClose={() => { setCreating(false); setEditing(null); }}>
           <VolunteerForm
             initial={editing ?? undefined}
             submitting={submitting}

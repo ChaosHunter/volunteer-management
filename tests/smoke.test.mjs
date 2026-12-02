@@ -398,8 +398,480 @@ test('志愿者管理系统 smoke', async (t) => {
       res = await disposable.req('/portal/my');
       assert.equal(res.status, 307);
     });
+
+    state.cleanupEvents = [];
+    state.cleanupVolunteers = [];
+
+    await t.test('权限隔离、活动审核与默认置顶排序', async () => {
+      // Organizer cannot modify global settings
+      let res = await organizer.req('/api/settings', { method: 'PUT', body: { org_name: '越权修改' } });
+      assert.equal(res.status, 403, 'organizer cannot PUT /api/settings');
+
+      // Organizer cannot edit admin's event
+      res = await organizer.req(`/api/events/${state.eventCap3}`, { method: 'PATCH', body: { title: '越权编辑' } });
+      assert.equal(res.status, 403, 'organizer cannot PATCH admin event');
+
+      // Organizer submits pending_review event
+      res = await organizer.req('/api/events', {
+        method: 'POST',
+        body: {
+          title: `Smoke审核活动${RUN}`,
+          start_at: iso(10, 9),
+          end_at: iso(10, 13),
+          capacity: 5,
+          status: 'pending_review',
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+      const revEventId = res.json.id;
+      state.cleanupEvents.push(revEventId);
+
+      // Should appear first for organizer (newest sort), and NOT in public list while pending_review
+      res = await organizer.req('/api/events');
+      assert.equal(res.json.events[0]?.id, revEventId, 'newest created event should appear first');
+
+      res = await volunteer.req('/api/events?public=1');
+      assert.ok(!res.json.events.some((e) => e.id === revEventId), 'pending_review event hidden from public');
+
+      // Admin approves
+      res = await admin.req(`/api/events/${revEventId}/review`, {
+        method: 'POST',
+        body: { decision: 'approve' },
+      });
+      assert.equal(res.status, 200);
+      res = await volunteer.req('/api/events?public=1');
+      assert.ok(res.json.events.some((e) => e.id === revEventId), 'approved event visible in public');
+    });
+
+    await t.test('并发抢名额防超卖与同时间防冲突自动互斥失效', async () => {
+      // Create 4 overlapping events on day +15 (09:00-12:00)
+      const overlapIds = [];
+      for (let i = 0; i < 4; i++) {
+        const r = await admin.req('/api/events', {
+          method: 'POST',
+          body: {
+            title: `Smoke冲突${i}-${RUN}`,
+            start_at: iso(15, 9 + (i % 2)),
+            end_at: iso(15, 13),
+            capacity: 2,
+            status: 'open',
+          },
+        });
+        assert.equal(r.status, 201);
+        overlapIds.push(r.json.id);
+        state.cleanupEvents.push(r.json.id);
+      }
+
+      // Concurrency test: 5 fresh volunteers race for overlapIds[0] (capacity=2)
+      const racers = [];
+      for (let i = 0; i < 5; i++) {
+        const c = new Client();
+        const r = await c.req('/api/portal/register', {
+          method: 'POST',
+          body: { name: `Racer${i}-${RUN}`, email: `racer-${i}-${RUN}@example.com`, password: 'secret123' },
+        });
+        assert.equal(r.status, 200);
+        racers.push(c);
+      }
+      const raceResults = await Promise.all(
+        racers.map((c) => c.req('/api/portal/signup-event', { method: 'POST', body: { event_id: overlapIds[0] } })),
+      );
+      const okCount = raceResults.filter((r) => r.status === 201).length;
+      const fullCount = raceResults.filter((r) => r.status === 409).length;
+      assert.equal(okCount, 2, `exactly 2 should win capacity=2 race, got ${okCount}`);
+      assert.equal(fullCount, 3, `remaining 3 should get 409, got ${fullCount}`);
+
+      // Multi-pending conflict test with `volunteer` (demo account林晓楠)
+      const p1 = await volunteer.req('/api/portal/signup-event', { method: 'POST', body: { event_id: overlapIds[1] } });
+      const p2 = await volunteer.req('/api/portal/signup-event', { method: 'POST', body: { event_id: overlapIds[2] } });
+      const p3 = await volunteer.req('/api/portal/signup-event', { method: 'POST', body: { event_id: overlapIds[3] } });
+      assert.equal(p1.status, 201, p1.text);
+      assert.equal(p2.status, 201, p2.text);
+      assert.equal(p3.status, 201, p3.text);
+
+      // 4th overlapping pending event should fail (max_overlapping_pending=3)
+      const ev4 = await admin.req('/api/events', {
+        method: 'POST',
+        body: { title: `Smoke冲突超限-${RUN}`, start_at: iso(15, 10), end_at: iso(15, 12), capacity: 5, status: 'open' },
+      });
+      state.cleanupEvents.push(ev4.json.id);
+      const p4 = await volunteer.req('/api/portal/signup-event', { method: 'POST', body: { event_id: ev4.json.id } });
+      assert.equal(p4.status, 409, '4th overlapping pending should be blocked');
+
+      // Approve p1 -> p2 and p3 must auto-reject
+      const appRes = await admin.req(`/api/registrations/${p1.json.id}`, {
+        method: 'PATCH',
+        body: { status: 'approved' },
+      });
+      assert.equal(appRes.status, 200);
+      assert.equal(appRes.json.auto_rejected_conflicts, 2, 'other 2 overlapping pending regs should auto-reject');
+
+      // Now signing up for ev4 (overlapping approved p1) must be hard-blocked
+      const p4After = await volunteer.req('/api/portal/signup-event', { method: 'POST', body: { event_id: ev4.json.id } });
+      assert.equal(p4After.status, 409, 'cannot sign up when overlapping approved event exists');
+    });
+
+    await t.test('地理围栏防伪签到、双模二维码、个人收款码直付核对与90天爽约信用控制', async () => {
+      // Ensure removed clearing/OAuth endpoints are gone
+      let res = await admin.req('/api/settlements/run', { method: 'POST' });
+      assert.equal(res.status, 404, 'auto-settlement endpoint must be removed');
+      res = await volunteer.req('/api/portal/payout-accounts/mock-oauth', { method: 'POST', body: { token: 'x' } });
+      assert.equal(res.status, 404, 'mock OAuth payout endpoint must be removed');
+
+      // Create an active event starting 1h ago and ending 3h from now (checkin window open)
+      const startNow = new Date(Date.now() - 3600_000).toISOString();
+      const endLater = new Date(Date.now() + 3 * 3600_000).toISOString();
+
+      res = await organizer.req('/api/events', {
+        method: 'POST',
+        body: {
+          title: `Smoke围栏补贴-${RUN}`,
+          start_at: startNow,
+          end_at: endLater,
+          capacity: 5,
+          status: 'open',
+          checkin_required: 1,
+          geofence_enabled: 1,
+          checkin_lat: 39.9042,
+          checkin_lng: 116.4074,
+          checkin_radius_m: 200,
+          allowance_type: 'hourly',
+          allowance_amount: 2000, // ¥20/h -> 4h * 5 * 2000 = 40000
+          allowance_note: '交通餐补参考 ¥20/时，由组织者直接转账',
+          allowed_payout_methods: ['wechat', 'alipay', 'cash'],
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+      assert.equal(res.json.allowance_budget, 40000);
+      const geoEventId = res.json.id;
+      state.cleanupEvents.push(geoEventId);
+
+      // Volunteer saves personal WeChat collection QR / account
+      res = await volunteer.req('/api/portal/payout-accounts', {
+        method: 'POST',
+        body: {
+          channel: 'wechat',
+          account_name: '林晓楠',
+          account_no: 'wx_smoke_personal',
+          qr_image_url: 'data:image/png;base64,iVBORw0KGgo=',
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+
+      // Volunteer signs up with wechat
+      res = await volunteer.req('/api/portal/signup-event', {
+        method: 'POST',
+        body: { event_id: geoEventId, payout_method: 'wechat' },
+      });
+      assert.equal(res.status, 201, res.text);
+      const regId = res.json.id;
+
+      // Organizer approves
+      res = await organizer.req(`/api/registrations/${regId}`, { method: 'PATCH', body: { status: 'approved' } });
+      assert.equal(res.status, 200);
+
+      // Fetch QR pack as organizer
+      res = await organizer.req(`/api/events/${geoEventId}/qrcode`);
+      assert.equal(res.status, 200, res.text);
+      const { staticToken, dynamicToken } = res.json;
+      assert.ok(staticToken.startsWith('v1:static:'));
+      assert.ok(dynamicToken.startsWith('v1:dyn:'));
+
+      // Spoof checks: outside geofence -> 403
+      res = await volunteer.req('/api/portal/checkin', {
+        method: 'POST',
+        body: { registration_id: regId, lat: 40.0, lng: 116.5, accuracy: 20 },
+      });
+      assert.equal(res.status, 403, 'outside geofence should fail');
+
+      // Poor accuracy -> 400
+      res = await volunteer.req('/api/portal/checkin', {
+        method: 'POST',
+        body: { registration_id: regId, lat: 39.9042, lng: 116.4074, accuracy: 2000 },
+      });
+      assert.equal(res.status, 400, 'low GPS accuracy should fail');
+
+      // Static QR without GPS -> 400
+      res = await volunteer.req('/api/portal/checkin', {
+        method: 'POST',
+        body: { registration_id: regId, qr_token: staticToken },
+      });
+      assert.equal(res.status, 400, 'static QR must require GPS when geofence enabled');
+
+      // Dynamic QR checkin -> 200
+      res = await volunteer.req('/api/portal/checkin', {
+        method: 'POST',
+        body: { registration_id: regId, qr_token: dynamicToken, client_ts: Date.now() },
+      });
+      assert.equal(res.status, 200, res.text);
+      assert.equal(res.json.method, 'qr_dynamic');
+
+      // Checkout inside geofence -> 200
+      res = await volunteer.req('/api/portal/checkout', {
+        method: 'POST',
+        body: { registration_id: regId, lat: 39.9043, lng: 116.4075, accuracy: 15, client_ts: Date.now() },
+      });
+      assert.equal(res.status, 200, res.text);
+      assert.equal(res.json.hours, 0.5);
+
+      // Organizer views direct-transfer checklist with volunteer's personal QR & marks disbursed
+      res = await organizer.req(`/api/events/${geoEventId}/disbursements`);
+      assert.equal(res.status, 200, res.text);
+      assert.equal(res.json.items.length, 1);
+      assert.equal(res.json.items[0].amount, 1000); // 0.5h * 2000 cents/h
+      assert.equal(res.json.items[0].qr_image_url, 'data:image/png;base64,iVBORw0KGgo=');
+
+      res = await organizer.req(`/api/events/${geoEventId}/disbursements`, {
+        method: 'POST',
+        body: { registration_id: regId, note: '已扫码微信直转10元' },
+      });
+      assert.equal(res.status, 200, res.text);
+      const disbId = res.json.disbursement_id;
+
+      // Volunteer confirms receipt
+      res = await volunteer.req(`/api/portal/disbursements/${disbId}/confirm`, {
+        method: 'POST',
+        body: { decision: 'confirmed' },
+      });
+      assert.equal(res.status, 200, res.text);
+      assert.equal(res.json.status, 'confirmed');
+
+      // Batch confirm attendance (non-mandatory checkin) + no-show credit limit test
+      const noShowClient = new Client();
+      await noShowClient.req('/api/portal/register', {
+        method: 'POST',
+        body: { name: `NoShow${RUN}`, email: `noshow-${RUN}@example.com`, password: 'secret123' },
+      });
+
+      const noShowEvIds = [];
+      for (let i = 0; i < 4; i++) {
+        const er = await organizer.req('/api/events', {
+          method: 'POST',
+          body: {
+            title: `Smoke爽约测试${i}-${RUN}`,
+            start_at: iso(20 + i, 9),
+            end_at: iso(20 + i, 12),
+            capacity: 5,
+            status: 'open',
+            checkin_required: 0,
+          },
+        });
+        assert.equal(er.status, 201);
+        noShowEvIds.push(er.json.id);
+        state.cleanupEvents.push(er.json.id);
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const sr = await noShowClient.req('/api/portal/signup-event', {
+          method: 'POST',
+          body: { event_id: noShowEvIds[i] },
+        });
+        assert.equal(sr.status, 201);
+        const rid = sr.json.id;
+        await organizer.req(`/api/registrations/${rid}`, { method: 'PATCH', body: { status: 'approved' } });
+        const nsr = await organizer.req(`/api/registrations/${rid}/no-show`, {
+          method: 'POST',
+          body: { reason: '未到场测试' },
+        });
+        assert.equal(nsr.status, 200);
+        assert.equal(nsr.json.no_show, 1);
+      }
+
+      // 4th event signup must be blocked by max_no_show_90d=3
+      const blockedRes = await noShowClient.req('/api/portal/signup-event', {
+        method: 'POST',
+        body: { event_id: noShowEvIds[3] },
+      });
+      assert.equal(blockedRes.status, 403, '3 no-shows in 90d should block self-signup');
+      assert.match(blockedRes.json.error, /爽约/);
+    });
+
+    await t.test('预置分类、组织入驻与实名发布/报名限制、规模上限、导航与日历提醒', async () => {
+      // 1. Admin presets a new event category
+      let res = await admin.req('/api/categories', {
+        method: 'POST',
+        body: { name: `Smoke分类${RUN}`, color: '#1e7b4f', sort_order: 15 },
+      });
+      assert.equal(res.status, 201, res.text);
+      const catId = res.json.id;
+      res = await admin.req('/api/categories');
+      assert.ok(res.json.categories.some((c) => c.id === catId));
+      await admin.req(`/api/categories/${catId}`, { method: 'DELETE' });
+
+      // 2. Organizer onboarding + KYC gate + max 2 orgs per user/profile
+      const newOrgClient = new Client();
+      res = await newOrgClient.req('/api/portal/organizer-apply', {
+        method: 'POST',
+        body: {
+          email: `neworg-${RUN}@example.com`,
+          password: 'secret123',
+          org_name: `测试俱乐部A-${RUN}`,
+          org_type: 'club',
+          city: '北京',
+          contact_name: '张主办',
+          contact_phone: '13811112222',
+          license_no: `LIC-${RUN}`,
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+      const orgAId = res.json.organization_id;
+      assert.equal(res.json.status, 'pending', 'unverified org stays pending');
+
+      // Cannot publish open event without KYC + approved org, but draft is allowed
+      res = await newOrgClient.req('/api/events', {
+        method: 'POST',
+        body: { title: '未实名禁发正式', start_at: iso(25, 9), end_at: iso(25, 12), capacity: 10, status: 'open' },
+      });
+      assert.equal(res.status, 403, 'unverified organizer cannot publish open event');
+
+      res = await newOrgClient.req('/api/events', {
+        method: 'POST',
+        body: { title: `Smoke草稿-${RUN}`, start_at: iso(25, 9), end_at: iso(25, 12), capacity: 10, status: 'draft' },
+      });
+      assert.equal(res.status, 201, 'draft allowed before KYC');
+      state.cleanupEvents.push(res.json.id);
+
+      // Complete KYC + face verification
+      res = await newOrgClient.req('/api/kyc/verify', {
+        method: 'POST',
+        body: {
+          real_name: '张主办',
+          id_type: 'id_card',
+          id_number: '110101199203031234',
+          face_verified: true,
+        },
+      });
+      assert.equal(res.status, 200, res.text);
+      assert.equal(res.json.kyc_status, 'verified');
+
+      // Admin approves orgA
+      res = await admin.req(`/api/organizations/${orgAId}/review`, {
+        method: 'POST',
+        body: { decision: 'approve' },
+      });
+      assert.equal(res.status, 200);
+
+      // Create 2nd org with same license_no -> succeeds (limit 2)
+      res = await newOrgClient.req('/api/organizations', {
+        method: 'POST',
+        body: {
+          name: `测试俱乐部B-${RUN}`,
+          contact_name: '张主办',
+          contact_phone: '13811112222',
+          license_no: `LIC-${RUN}`,
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+
+      // 3rd org for same user / same profile -> blocked (409)
+      res = await newOrgClient.req('/api/organizations', {
+        method: 'POST',
+        body: {
+          name: `测试俱乐部C-${RUN}`,
+          contact_name: '张主办',
+          contact_phone: '13811112222',
+          license_no: `LIC-${RUN}`,
+        },
+      });
+      assert.equal(res.status, 409, '3rd org per user/profile must be blocked');
+
+      // 3. Global max_event_capacity & max_org_total_capacity checks
+      res = await newOrgClient.req('/api/events', {
+        method: 'POST',
+        body: {
+          title: '超单场上限',
+          organization_id: orgAId,
+          start_at: iso(26, 9),
+          end_at: iso(26, 12),
+          capacity: 5000, // > default 1000
+          status: 'open',
+        },
+      });
+      assert.equal(res.status, 400, 'exceeding max_event_capacity should be 400');
+
+      // Temporarily lower org cap to 15 and test cumulative org limit
+      await admin.req('/api/settings', { method: 'PUT', body: { max_org_total_capacity: '15' } });
+      res = await newOrgClient.req('/api/events', {
+        method: 'POST',
+        body: {
+          title: `Smoke实名限报-${RUN}`,
+          organization_id: orgAId,
+          start_at: iso(26, 9),
+          end_at: iso(26, 12),
+          capacity: 10,
+          status: 'open',
+          require_kyc: 1,
+        },
+      });
+      assert.equal(res.status, 201, res.text);
+      const kycEventId = res.json.id;
+      state.cleanupEvents.push(kycEventId);
+
+      res = await newOrgClient.req('/api/events', {
+        method: 'POST',
+        body: {
+          title: '超组织总上限',
+          organization_id: orgAId,
+          start_at: iso(27, 9),
+          end_at: iso(27, 12),
+          capacity: 8, // 10 + 8 = 18 > 15
+          status: 'open',
+        },
+      });
+      assert.equal(res.status, 409, 'exceeding max_org_total_capacity should be 409');
+      await admin.req('/api/settings', { method: 'PUT', body: { max_org_total_capacity: '5000' } });
+
+      // 4. Participant KYC gate + ICS + Notifications
+      const partClient = new Client();
+      await partClient.req('/api/portal/register', {
+        method: 'POST',
+        body: { name: `KycPart${RUN}`, email: `kycpart-${RUN}@example.com`, password: 'secret123' },
+      });
+
+      // Unverified participant blocked on require_kyc=1 event
+      res = await partClient.req('/api/portal/signup-event', {
+        method: 'POST',
+        body: { event_id: kycEventId },
+      });
+      assert.equal(res.status, 403, 'unverified participant blocked on require_kyc event');
+
+      // Complete participant KYC + face verify
+      res = await partClient.req('/api/kyc/verify', {
+        method: 'POST',
+        body: {
+          real_name: '李参与',
+          id_type: 'id_card',
+          id_number: '110101199808087788',
+          face_verified: true,
+        },
+      });
+      assert.equal(res.status, 200);
+
+      res = await partClient.req('/api/portal/signup-event', {
+        method: 'POST',
+        body: { event_id: kycEventId },
+      });
+      assert.equal(res.status, 201, res.text);
+
+      // ICS calendar export & notifications
+      res = await partClient.req(`/api/events/${kycEventId}/ics`);
+      assert.equal(res.status, 200);
+      assert.match(res.text, /BEGIN:VCALENDAR/);
+
+      res = await partClient.req('/api/portal/notifications', {
+        method: 'POST',
+        body: { reminder_hours_before: 48 },
+      });
+      assert.equal(res.status, 200);
+      res = await partClient.req('/api/portal/notifications');
+      assert.equal(res.status, 200);
+      assert.equal(res.json.reminder_hours_before, 48);
+    });
   } finally {
-    // 清理：事件级联清理报名；志愿者删除会级联清理时长
+    // 清理：事件级联清理报名与结算单；志愿者删除会级联清理时长
+    for (const eid of state.cleanupEvents ?? []) {
+      await admin.req(`/api/events/${eid}`, { method: 'DELETE' });
+    }
     if (state.eventCap1) await admin.req(`/api/events/${state.eventCap1}`, { method: 'DELETE' });
     if (state.eventCap1b) await admin.req(`/api/events/${state.eventCap1b}`, { method: 'DELETE' });
     if (state.eventCap3) await admin.req(`/api/events/${state.eventCap3}`, { method: 'DELETE' });

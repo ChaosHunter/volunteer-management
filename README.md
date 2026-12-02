@@ -5,7 +5,9 @@
 
 [English](./README.en.md) | 简体中文
 
-一个高质感、可离线运行的**全栈志愿者管理系统**。管理志愿者、活动、报名、现场签到/签退、志愿时长、公告与报表，并提供实时工作台。
+> 源码仓库：[github.com/ChaosHunter/volunteer-management](https://github.com/ChaosHunter/volunteer-management)
+
+一个高质感、可离线运行的**全栈活动组织管理平台**。管理志愿者、活动、报名、现场签到/签退、志愿时长、公告与报表，并提供实时工作台。
 
 > 仓库内的示例数据均为虚构，仅用于演示。
 

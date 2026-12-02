@@ -14,7 +14,7 @@ export default function NotFound() {
         <h1>页面不存在</h1>
         <p>你访问的页面可能已移动、删除，或链接有误。</p>
         <div className="actions">
-          <Link href="/portal" className="btn primary">返回志愿者前台</Link>
+          <Link href="/portal" className="btn primary">返回活动中心</Link>
           <Link href="/dashboard" className="btn">进入管理后台</Link>
         </div>
       </div>
