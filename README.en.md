@@ -5,7 +5,7 @@
 
 [简体中文](./README.md) | English
 
-> Source repository: [github.com/ChaosHunter/volunteer-management](https://github.com/ChaosHunter/volunteer-management)
+> Demo(Until 2026.12.31)：[volunteer-management](http://120.48.175.193:2346/portal)
 
 A polished, offline-capable **full-stack activity organization platform**. It covers volunteers, events, sign-ups, on-site check-in/check-out, service hours, announcements and reports, with a live dashboard.
 
