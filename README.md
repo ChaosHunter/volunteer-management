@@ -6,6 +6,7 @@
 [English](./README.en.md) | 简体中文
 
 > Demo(将于2026.12.31下线)：[volunteer-management](http://120.48.175.193:2346/portal)
+<img width="1858" height="966" alt="image" src="https://github.com/user-attachments/assets/4c915cd2-ba48-4c1e-97f7-f260226c02bd" />
 
 一个高质感、可离线运行的**全栈活动组织管理平台**。管理志愿者、活动、报名、现场签到/签退、志愿时长、公告与报表，并提供实时工作台。
 
