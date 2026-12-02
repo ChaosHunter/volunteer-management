@@ -6,6 +6,7 @@
 [简体中文](./README.md) | English
 
 > Demo(Until 2026.12.31)：[volunteer-management](http://120.48.175.193:2346/portal)
+<img width="1858" height="966" alt="image" src="https://github.com/user-attachments/assets/3aac8351-de9c-4f25-9752-0275b3375a9c" />
 
 A polished, offline-capable **full-stack activity organization platform**. It covers volunteers, events, sign-ups, on-site check-in/check-out, service hours, announcements and reports, with a live dashboard.
 
